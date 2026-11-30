@@ -1,10 +1,10 @@
-/* MizanSK mobil uygulama (PWA) · Cep 2.16 (haftalık onayda bilgi satırları ve Gördüm, sormadan yazım türleri salt bilgi, işlenmeyen onay şeridi, elden kayıt bildirimi; sunucu yeni alanları dönmezse 2.15 davranışı) · 2.15 (kavram adları: bildirim, tavsiye · Kabul, eşleşmeye Reddet, kendiliğinden yapılanlar · toplu onay; yalnız görünen metin, sunucu sözleşmesi aynı) · 2.14 (haftalık onay: sorusuz yazılanlar tek listede, hepsini onayla, onaya dek geri al; ay sonu teyidi kalktı) · 2.13: borç alma/verme parçasında isteğe bağlı amaç etiketi · 2.12: gelen/giden para seçimi, açılış devri kartı; 2.11: Face ID açılışta kendiliğinden; 2.10: tek kart kuyruğu (Tetkik soruları, Tespit onayları, Müşavir kartları, sistem uyarıları), Öneriler (toplu onay), İşlemler (durum ve Müşavir özeti).
+/* MizanSK mobil uygulama (PWA) · Cep 2.17 (hız: açılışta sorular ve durum aynı anda; ekranlar bellekteki veriyle anında açılır, yenisi arkada gelir; şifre izni isteğin içinde yenilenir, ayrı çağrı yok; sunucu meşgulse yazım sessizce yeniden denenir; tavsiye kararı arka planda) · 2.16 (haftalık onayda bilgi satırları ve Gördüm, sormadan yazım türleri salt bilgi, işlenmeyen onay şeridi, elden kayıt bildirimi; sunucu yeni alanları dönmezse 2.15 davranışı) · 2.15 (kavram adları: bildirim, tavsiye · Kabul, eşleşmeye Reddet, kendiliğinden yapılanlar · toplu onay; yalnız görünen metin, sunucu sözleşmesi aynı) · 2.14 (haftalık onay: sorusuz yazılanlar tek listede, hepsini onayla, onaya dek geri al; ay sonu teyidi kalktı) · 2.13: borç alma/verme parçasında isteğe bağlı amaç etiketi · 2.12: gelen/giden para seçimi, açılış devri kartı; 2.11: Face ID açılışta kendiliğinden; 2.10: tek kart kuyruğu (Tetkik soruları, Tespit onayları, Müşavir kartları, sistem uyarıları), Öneriler (toplu onay), İşlemler (durum ve Müşavir özeti).
  * Veri yalnız imzalı API'den gelir (82_Api.gs). Adres+anahtar cihaz anahtarıyla (IndexedDB, dışa aktarılamaz) şifreli durur; açılışta şifre sorulmaz.
  * Face ID (passkey + PRF) kuruluysa uygulama Face ID ile açılır ve maaş satırları açık gelir; yoksa maaş maskeli gelir, "İçeriği göster" şifre ister (60 sn).
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.16';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.17';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -42,25 +42,54 @@
   // Yeniden deneme YALNIZ okuma eylemlerinde: yazan eylem ikinci kez gönderilirse çift kayıt düşer.
   var OKUMA_ = { sorular: 1, durum: 1, ping: 1, paraPlanlar: 1, haftaOnay: 1, acilisBilgi: 1 }, YAZAN_ = { bol: 1, cevapla: 1, cevaplaToplu: 1, geriAl: 1, ekle: 1, onaylaToplu: 1, apiKapat: 1, karar: 1, paraSec: 1, haftaOnayla: 1, haftaGeriAl: 1, acilisYaz: 1 };
   var UZUN_ = { cevaplaToplu: 150000, onaylaToplu: 120000, bol: 60000, sorular: 60000, durum: 60000, paraPlanlar: 60000, paraSec: 90000, haftaOnay: 60000, haftaOnayla: 90000 };
+  var PIN_DISI_ = { gizliAc: 1, ping: 1, pinKur: 1 }, MESGUL_BEKLE_ = [3000, 6000, 10000, 15000];   // 2.17: şifre bu eylemlerde isteğe eklenmez; meşgulde bekleme sırası
+  function bekle(ms) { return new Promise(function (coz) { setTimeout(coz, ms); }); }
   async function api(eylem, d) {
-    if (eylem !== 'gizliAc' && eylem !== 'ping') await gizliYenile();
-    var gecerli = S.g && S.g.e > Date.now() ? S.g : null, r, j = null, t0 = performance.now(), deneme_say = OKUMA_[eylem] ? 2 : 1, sure = UZUN_[eylem] || 45000;
-    if (YAZAN_[eylem]) S.gec = {};
+    var gecerli = S.g && S.g.e > Date.now() ? S.g : null, r, j = null, t0 = performance.now(), deneme_say = OKUMA_[eylem] ? 2 : 1, sure = UZUN_[eylem] || 45000, mesgul = 0;
+    if (YAZAN_[eylem]) { S.gec = {}; S.yazimNo = (S.yazimNo || 0) + 1; }
+    var pinIci = !!S.pin && !gecerli && !PIN_DISI_[eylem], govdeD = pinIci ? Object.assign({}, d || {}, { _pin: S.pin }) : (d || {});   // 2.17: izin dolmuşsa şifre isteğin içinde (sunucu 3.50 aynı yanıtla izni yeniler)
     for (var deneme = 0; deneme < deneme_say; deneme++) {
-      var govde = await MC.imzala(S.cfg.token, eylem, d || {}, gecerli), ac = new AbortController(), zt = setTimeout(function () { ac.abort(); }, sure);
-      try { r = await fetch(S.cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: govde, redirect: 'follow', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ac.signal }); j = await r.json(); clearTimeout(zt); break; }
-      catch (e) { clearTimeout(zt); j = null; if (deneme === deneme_say - 1) throw new Error(e && e.name === 'AbortError' ? 'Sunucu yanıt vermedi (' + Math.round(sure / 1000) + ' sn)' : 'Bağlantı kurulamadı'); }
+      var govde = await MC.imzala(S.cfg.token, eylem, govdeD, gecerli), ac = new AbortController(), zt = setTimeout(function () { ac.abort(); }, sure);
+      try { r = await fetch(S.cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: govde, redirect: 'follow', cache: 'no-store', referrerPolicy: 'no-referrer', signal: ac.signal }); j = await r.json(); clearTimeout(zt); }
+      catch (e) { clearTimeout(zt); j = null; if (deneme === deneme_say - 1) throw new Error(e && e.name === 'AbortError' ? 'Sunucu yanıt vermedi (' + Math.round(sure / 1000) + ' sn)' : 'Bağlantı kurulamadı'); continue; }
+      if (j && j.ok === false && j.e === 'mesgul' && mesgul < MESGUL_BEKLE_.length) { await bekle(MESGUL_BEKLE_[mesgul++]); deneme--; continue; }   // 2.17: sunucu kilidi alınamadı = hiçbir şey yazılmadı; yeni imzayla sessizce yeniden
+      break;
     }
     S.son = { eylem: eylem, ms: Math.round(performance.now() - t0), sunucuMs: j && j.ms != null ? j.ms : null };
+    if (j && j.g) gizliIzinAl(j.g, j.gSure);                                                    // 2.17: istek içi şifreyle gelen izin
+    else if (j && pinIci && (j.gHata === 'pin' || j.gHata === 'kilit' || j.gHata === 'pin_yok')) S.pin = null;
     if (!j) throw new Error('Yanıt okunamadı (adres doğru mu?)');
     if (!j.ok) { var er = new Error(HATA[j.e] || j.m || j.e || 'Hata'); er.kod = j.e; er.j = j; throw er; }
     return j.d === undefined ? j : j.d;
   }
   async function apiOnb(eylem, d, omur) {
-    var anah = eylem + '|' + (S.g && S.g.e > Date.now() ? 'g' : '-') + '|' + JSON.stringify(d || {}), c = S.gec[anah];
+    var anah = eylem + '|' + ((S.g && S.g.e > Date.now()) || S.pin ? 'g' : '-') + '|' + JSON.stringify(d || {}), c = S.gec[anah];
     if (c && Date.now() - c.t < (omur || 60000)) return c.d;
-    var r = await api(eylem, d); S.gec[anah] = { d: r, t: Date.now() }; return r;
+    S.ucus = S.ucus || {};
+    if (S.ucus[anah]) return S.ucus[anah];                                                    // 2.17: aynı istek yoldaysa ikinci kez gönderilmez (açılışta önden istenen durum)
+    var p = api(eylem, d).then(function (r) { S.gec[anah] = { d: r, t: Date.now() }; if (eylem === 'durum') S.durumSon = { d: r, t: Date.now() }; return r; });
+    S.ucus[anah] = p; p.then(function () { delete S.ucus[anah]; }, function () { delete S.ucus[anah]; });
+    return p;
   }
+  /** 2.17: ekran önbelleği bayatladı (veri bellekte kalır; ekran onu hemen gösterir, yenisini arkada ister). */
+  function onbBayat() { Object.keys(S.onb).forEach(function (k) { if (S.onb[k]) S.onb[k].bayat = true; }); S.gec = {}; }
+  /** 2.17: cevaplanan kart bellekteki listelerden düşer (arkadaki tazeleme gelene dek yeniden görünmesin). */
+  function kartDus(anahtarlar) {
+    var A = {}; [].concat(anahtarlar).forEach(function (a) { A[a] = true; });
+    Object.keys(S.onb).forEach(function (k) { var o = S.onb[k]; if (o && o.r && Array.isArray(o.r.kartlar)) o.r.kartlar = o.r.kartlar.filter(function (x) { return !A[x.anahtar]; }); });
+  }
+  /** 2.17: listeyi arkada tazeler; bu arada yazım olduysa (S.yazimNo) sonuç atılır, yeniden istenir. sonra(): veri değiştiyse ekranı yeniden çizer. */
+  function arkaTazele(sekme, sonra) {
+    S.tazeleniyor = S.tazeleniyor || {}; var anah = sekmeAnahtari(sekme); if (S.tazeleniyor[anah]) return;
+    S.tazeleniyor[anah] = true; var no = S.yazimNo || 0, once = listeImzasi(S.onb[anah]);
+    soruListesiAl(sekme, false, true).then(function (r) {
+      S.tazeleniyor[anah] = false;
+      if ((S.yazimNo || 0) !== no) return arkaTazele(sekme, sonra);
+      S.onb[anah] = { r: r, t: Date.now() }; soruRefAl(r);
+      if (listeImzasi(S.onb[anah]) !== once && sonra) sonra();
+    }, function () { S.tazeleniyor[anah] = false; });
+  }
+  function listeImzasi(o) { return o && o.r ? (o.r.kartlar || []).map(function (k) { return k.anahtar + ':' + (k.surum || '') + ':' + (k.tutar == null ? '' : k.tutar); }).join('|') + '#' + (o.r.toplam || 0) : ''; }
   function hataMetni(e) { var m = e.message || String(e); if (e.kod === 'kilit' && e.j && e.j.bekleMs) m += ' (' + Math.ceil(e.j.bekleMs / 60000) + ' dk)'; if (e.kod === 'pin' && e.j && e.j.kalan != null) m += ' (' + e.j.kalan + ' hak kaldı)'; return m; }
 
   // ---------------------------------------------------------------- küçük bileşenler
@@ -106,16 +135,12 @@
 
   // ---------------------------------------------------------------- gizli (maaş) izni
   function gizliKapat() { S.g = null; if (S.gTimer) { clearTimeout(S.gTimer); S.gTimer = null; } if (S.cfg && document.getElementById('ek') && !S.pin) yenile(); }
-  async function gizliAcPinle(pin) {
-    var r = await api('gizliAc', { pin: pin }); S.g = r.g; if (r.sure) S.ayar.gizliSure = r.sure;
-    if (S.gTimer) clearTimeout(S.gTimer); S.gTimer = setTimeout(gizliKapat, Math.max(1000, r.g.e - Date.now()));
+  function gizliIzinAl(g, sure) {
+    S.g = g; if (sure) S.ayar.gizliSure = sure;
+    if (S.gTimer) clearTimeout(S.gTimer); S.gTimer = setTimeout(gizliKapat, Math.max(1000, g.e - Date.now()));
   }
+  async function gizliAcPinle(pin) { var r = await api('gizliAc', { pin: pin }); gizliIzinAl(r.g, r.sure); }
   /** Face ID ile açıldıysa şifre bellektedir: izin süresi dolunca sessizce yenilenir (maaş hep açık). */
-  async function gizliYenile() {
-    if (!S.pin || (S.g && S.g.e > Date.now() + 3000) || S.gYenileniyor) return;
-    S.gYenileniyor = true;
-    try { await gizliAcPinle(S.pin); } catch (e) { S.pin = null; } finally { S.gYenileniyor = false; }
-  }
   /** Face ID yok: maaş satırını şifreyle 60 sn açar. */
   async function gizliAc() {
     if (S.g && S.g.e > Date.now()) return true;
@@ -153,7 +178,7 @@
       var k = this.kayit(); if (!k) return false;
       var anahtar = await this.anahtar(MC.unb64(k.id), MC.unb64(k.tuz));
       var pin = new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: MC.unb64(k.iv) }, anahtar, MC.unb64(k.ct)));
-      S.pin = pin; try { await gizliAcPinle(pin); } catch (e) { /* sunucu izni sonra yenilenir */ }
+      S.pin = pin;                                                                               // 2.17: izin ilk isteğin içinde gelir (ayrı gizliAc çağrısı yok)
       return true;
     },
     sil: function () { localStorage.removeItem(DEPO_FID); S.pin = null; }
@@ -365,8 +390,8 @@
         it.done = false; it.sonuc = ''; if (it.el && S.detay == null) it.el.replaceWith(satirOge(it, idx));
         toast('Kaydedilemedi: ' + hataMetni(e)); return;
       }
-      S.onb = {};
-      toast(ad_(k).slice(0, 24) + ' → ' + sec.cari, 'Geri al', async function () { try { await kuyrukBekle(); await api('geriAl'); S.onb = {}; sorularEkrani(S.sekme, 'taze'); } catch (e) { toast(hataMetni(e)); } });
+      kartDus(k.anahtar); onbBayat();                                                          // 2.17: liste bellekte kalır (sunucu yeni listeyi hazırladı)
+      toast(ad_(k).slice(0, 24) + ' → ' + sec.cari, 'Geri al', async function () { try { await kuyrukBekle(); await api('geriAl'); S.onb = {}; sorularEkrani(S.sekme, 'yeniden'); } catch (e) { toast(hataMetni(e)); } });
     });
   }
   /** Bölme: satır tutarı birden çok cariye ayrılır; parçaların toplamı tutara eşit olmadan kaydedilmez. Tutarlar mutlak girilir, işaret satırdan. */
@@ -393,8 +418,8 @@
         var d = hesap(); if (!d.tamam) return; kaydet.disabled = true; kaydet.textContent = 'Kaydediliyor…';
         try { var r = await api('bol', { anahtar: k.anahtar, mod: mod, parcalar: parcalar.map(function (p) { return { cari: p.cari, etiket: p.etiket, tutar: tutarOku(p.tutar) }; }) }); }
         catch (e) { kaydet.disabled = false; kaydet.textContent = 'Böl ve kaydet'; return toast(hataMetni(e)); }
-        kapat(); S.onb = {};
-        toast(r.adet + ' parçaya bölündü', r.geriAl ? 'Geri al' : null, async function () { try { await api('geriAl'); S.onb = {}; if (it) sorularEkrani(S.sekme, 'taze'); else if (sonra) sonra(); } catch (e) { toast(hataMetni(e)); } });
+        kapat(); kartDus(k.anahtar); onbBayat();
+        toast(r.adet + ' parçaya bölündü', r.geriAl ? 'Geri al' : null, async function () { try { await api('geriAl'); S.onb = {}; if (it) sorularEkrani(S.sekme, 'yeniden'); else if (sonra) sonra(); } catch (e) { toast(hataMetni(e)); } });
         if (it) { it.done = true; it.sonuc = r.adet + ' parça'; S.sayilar.soru = Math.max(0, (S.sayilar.soru || 0) - 1); rozetleriCiz(); if (S.detay != null) sonraki(S.liste.indexOf(it), 1); else listeCiz(); }
         else if (sonra) sonra();
       };
@@ -494,8 +519,8 @@
         try { var r = await api('paraSec', { anahtar: anahtar, ip: ip, kisi: kisi || undefined, parcalar: istek }); }
         catch (e) { kaydet.disabled = false; kaydet.textContent = 'Kaydet'; return toast(hataMetni(e)); }
         if (r.kuru) { kaydet.disabled = false; kaydet.textContent = 'Kaydet'; return toast('Yazılmadı: ' + (r.neden || 'kuru kip')); }
-        kapat(); S.onb = {};
-        toast('Seçim kaydedildi · ' + r.adet + ' parça' + (r.plan ? ' · ' + r.plan + ' plan açıldı' : ''), r.geriAl ? 'Geri al' : null, async function () { try { await kuyrukBekle(); await api('geriAl'); S.onb = {}; sorularEkrani(S.sekme, 'taze'); } catch (e) { toast(hataMetni(e)); } });
+        kapat(); kartDus(anahtar); onbBayat();
+        toast('Seçim kaydedildi · ' + r.adet + ' parça' + (r.plan ? ' · ' + r.plan + ' plan açıldı' : ''), r.geriAl ? 'Geri al' : null, async function () { try { await kuyrukBekle(); await api('geriAl'); S.onb = {}; sorularEkrani(S.sekme, 'yeniden'); } catch (e) { toast(hataMetni(e)); } });
         it.done = true; it.sonuc = 'para seçimi'; S.sayilar.soru = Math.max(0, (S.sayilar.soru || 0) - 1); rozetleriCiz(); if (S.detay != null) sonraki(S.liste.indexOf(it), 1); else listeCiz();
       };
       sy.append(h('div', { class: 'b18' }, yon === 'gelen' ? 'Gelen para ne için?' : 'Giden para ne için?'), h('div', { class: 'muted sm', style: { marginBottom: '8px' } }, para(Math.abs(uye.tutar)) + ' ₺ · ' + tarihKisa(uye.tarih) + ' · ' + String(uye.aciklama || '').slice(0, 30)),
@@ -520,18 +545,22 @@
   // ---------------------------------------------------------------- Sorular ekranı (Kart | Hesap)
   var ISTEMCI_LIMIT = 40;                                                                  // 2.19: 40'lık bloklar; ‹ Önceki / Sonraki › ile gezilir
   var FILTRE_ = { cevapUyan: 1, cevapUymayan: 1, eskiKayit: 1 };
-  async function soruListesiAl(sekme, taze) {
-    var mod = sekme === 'kontrol' || FILTRE_[sekme] ? 'kontrol' : 'soru', anah = mod === 'soru' ? 'kuyruk' : sekme, r = await api('sorular', { mod: mod, filtre: FILTRE_[sekme] ? sekme : undefined, limit: ISTEMCI_LIMIT, bas: mod === 'soru' ? 0 : (S.bas[sekme] || 0), taze: taze ? true : undefined });
-    S.onb[anah] = { r: r, t: Date.now() }; S.ref = { cariler: r.cariler, cariOneri: r.cariOneri, bankalar: r.bankalar, etiketHavuzu: r.etiketHavuzu || {}, kisiler: r.kisiler || [] }; S.kisayollar = r.kisayollar || []; S.bugunIso = r.bugun; S.sayilar = r.sayilar || S.sayilar; rozetleriCiz();
+  function sekmeAnahtari(sekme) { return sekme === 'kontrol' || FILTRE_[sekme] ? sekme : 'kuyruk'; }
+  /** sessiz (2.17, arkaTazele): sonuç önbelleğe ve ekrana çağıran karar verince yazılır. */
+  async function soruListesiAl(sekme, taze, sessiz) {
+    var mod = sekme === 'kontrol' || FILTRE_[sekme] ? 'kontrol' : 'soru', anah = sekmeAnahtari(sekme), r = await api('sorular', { mod: mod, filtre: FILTRE_[sekme] ? sekme : undefined, limit: ISTEMCI_LIMIT, bas: mod === 'soru' ? 0 : (S.bas[sekme] || 0), taze: taze ? true : undefined });
+    if (sessiz) return r;
+    S.onb[anah] = { r: r, t: Date.now() }; soruRefAl(r);
     return r;
   }
+  function soruRefAl(r) { S.ref = { cariler: r.cariler, cariOneri: r.cariOneri, bankalar: r.bankalar, etiketHavuzu: r.etiketHavuzu || {}, kisiler: r.kisiler || [] }; S.kisayollar = r.kisayollar || []; S.bugunIso = r.bugun; S.sayilar = r.sayilar || S.sayilar; rozetleriCiz(); }
   /** 2.10 Sorular: tek kart kuyruğu (sunucu sıralar: kritik, Tetkik, Tespit, Müşavir); çipler yalnız süzer. */
   var SUZGEC_ = { hepsi: function () { return true; }, musavir: function (k) { return k.tip === 'musavir' || k.tip === 'uyari'; }, hesap: function (k) { return (k.tip === 'soru' && k.kaynak === 'hesap') || k.tip === 'onay'; }, kart: function (k) { return k.tip === 'soru' && k.kaynak === 'kart'; } };
   async function sorularEkrani(sekme, mod2) {
     if (SUZGEC_[sekme]) S.sekme = sekme; else if (!SUZGEC_[S.sekme]) S.sekme = 'hepsi';
     var sek = S.sekme, kap = ekranHazir(false), r, onb = S.onb.kuyruk;
     S.detay = null;
-    if (onb && mod2 !== 'taze' && mod2 !== 'yeniden') r = onb.r;
+    if (onb && mod2 !== 'taze' && mod2 !== 'yeniden') { r = onb.r; if (onb.bayat || Date.now() - onb.t > 60000) arkaTazele('kuyruk', function () { if (S.ekran === 'soru' && S.sekme === sek && S.detay == null) sorularEkrani(sek); }); }   // 2.17: anında aç, yenisi arkada
     else { kap.replaceChildren(yukleniyor()); try { r = await soruListesiAl('kuyruk', mod2 === 'taze'); } catch (e) { if (S.ekran === 'soru') hataGoster(e); return; } }
     if (S.ekran !== 'soru' || S.sekme !== sek) return;
     S.liste = r.kartlar.filter(SUZGEC_[sek]).map(function (k) { var it = { k: k, done: false }; if (k.tip === 'soru') { it.oneri = enIyi(k); it.secili = !!it.oneri && it.oneri.guclu && !k.provizyon; } return it; });   // 2.23: yalnız güçlü öneri seçili gelir
@@ -636,15 +665,22 @@
         h('button', { class: 'btn g blok', style: { marginTop: '8px' }, onclick: kapat }, 'Vazgeç'));
     });
   }
-  async function kararGonder(it, karar, neden, gun) {
+  /** 2.17: karar ekranı beklemez: kart hemen işaretlenir, istek arka plan kuyruğuna girer; hata olursa kart geri açılır. */
+  function kararGonder(it, karar, neden, gun) {
     var k = it.k;
-    var kr; try { kr = await api('karar', { kimlik: k.anahtar, surum: k.surum, ozet: k.ozet, karar: karar, neden: neden || undefined, gun: gun || undefined }); }
-    catch (e) { toast(hataMetni(e)); if (e.kod === 'guncel' || e.kod === 'gecersiz') { S.onb = {}; sorularEkrani(S.sekme, 'taze'); } return; }
     it.done = true; it.sonuc = karar === 'onay' ? (k.tip === 'uyari' ? 'görüldü' : (k.tip === 'musavir' ? 'kabul edildi' : 'onaylandı')) : karar === 'ret' ? (k.tip === 'onay' ? 'reddedildi' : 'reddedildi · ' + neden) : 'ertelendi';
-    var el2 = kr && kr.elle;                                                                   // 2.16: elden kayıt kabulünün sonucu ({teyit: n} | {hata}); eski sunucu dönmez
-    if (karar === 'onay' && el2) { if (el2.hata) toast('Kabul kaydedildi, kayıtlar işaretlenemedi: ' + el2.hata); else it.sonuc = 'kabul edildi · ' + (el2.teyit || 0) + ' kayıt doğru, elden'; }
-    S.sayilar.soru = Math.max(0, (S.sayilar.soru || 0) - 1); rozetleriCiz(); S.onb = {};
+    S.sayilar.soru = Math.max(0, (S.sayilar.soru || 0) - 1); rozetleriCiz();
     if (it.el) it.el.replaceWith(kartOge(it));
+    kuyrukEkle(async function () {
+      var kr; try { kr = await api('karar', { kimlik: k.anahtar, surum: k.surum, ozet: k.ozet, karar: karar, neden: neden || undefined, gun: gun || undefined }); }
+      catch (e) {
+        it.done = false; it.sonuc = ''; S.sayilar.soru = (S.sayilar.soru || 0) + 1; rozetleriCiz(); if (it.el) it.el.replaceWith(kartOge(it));
+        toast('Kaydedilemedi: ' + hataMetni(e)); if (e.kod === 'guncel' || e.kod === 'gecersiz') { S.onb = {}; sorularEkrani(S.sekme, 'yeniden'); } return;
+      }
+      var el2 = kr && kr.elle;                                                                 // 2.16: elden kayıt kabulünün sonucu ({teyit: n} | {hata}); eski sunucu dönmez
+      if (karar === 'onay' && el2) { if (el2.hata) toast('Kabul kaydedildi, kayıtlar işaretlenemedi: ' + el2.hata); else { it.sonuc = 'kabul edildi · ' + (el2.teyit || 0) + ' kayıt doğru, elden'; if (it.el) it.el.replaceWith(kartOge(it)); } }
+      kartDus(k.anahtar); onbBayat();
+    });
   }
   function topluOnay(ev) { return topluGonder(S.liste.filter(function (x) { return x.secili && !x.done && x.oneri; }), ev.currentTarget); }
   async function topluGonder(sec, b) {
@@ -655,7 +691,7 @@
       var r = await api('cevaplaToplu', { liste: sec.map(function (x) { return { anahtar: x.k.anahtar, cari: x.oneri.cari, etiket: x.oneri.etiket, ip: x.k.ip, aciklama: x.k.acikSablon && x.k.acikSablon.cari === x.oneri.cari ? x.k.acikSablon.aciklama : undefined }; }) });
       var hata = {}; (r.hatalar || []).forEach(function (x) { hata[x.anahtar] = x.hata; });
       sec.forEach(function (x) { if (!hata[x.k.anahtar]) { x.done = true; x.secili = false; x.sonuc = x.oneri.cari; } });
-      S.sayilar.soru = Math.max(0, (S.sayilar.soru || 0) - (r.tamam || 0)); rozetleriCiz(); S.onb = {};
+      S.sayilar.soru = Math.max(0, (S.sayilar.soru || 0) - (r.tamam || 0)); rozetleriCiz(); kartDus(sec.filter(function (x) { return x.done; }).map(function (x) { return x.k.anahtar; })); onbBayat();
       toast(r.tamam + ' soru deftere yazıldı' + ((r.hatalar || []).length ? ' · ' + r.hatalar.length + ' atlandı' : ''));
     } catch (e) { toast(hataMetni(e)); }
     listeCiz();
@@ -719,10 +755,10 @@
   }
   async function onerilerEkrani(mod2) {
     var sek = S.oneriSekme || 'kontrol', kap = ekranHazir(false), r, onb = S.onb[sek];
-    if (onb && mod2 !== 'taze' && mod2 !== 'yeniden') r = onb.r;
+    if (onb && mod2 !== 'taze' && mod2 !== 'yeniden') { r = onb.r; if (onb.bayat || Date.now() - onb.t > 60000) arkaTazele(sek, function () { if (S.ekran === 'oneri' && (S.oneriSekme || 'kontrol') === sek) onerilerEkrani(); }); }   // 2.17
     else { kap.replaceChildren(yukleniyor()); try { r = await soruListesiAl(sek, mod2 === 'taze'); } catch (e) { return hataGoster(e); } }
     if (S.ekran !== 'oneri') return;
-    if (!r.kartlar.length && (r.bas || 0) > 0) { S.bas[sek] = 0; return onerilerEkrani('taze'); }
+    if (!r.kartlar.length && (r.bas || 0) > 0) { S.bas[sek] = 0; return onerilerEkrani('yeniden'); }
     var bilgi = h('div', { class: 'muted sm', style: { margin: '-4px 0 8px' } }, (r.toplam || r.kartlar.length) + ' öneri' + (r.kartlar.length ? ' · bu sayfa ' + para(r.kartlar.reduce(function (a, k) { return a + (Number(k.toplam) || 0); }, 0)) + ' ₺' : ''), sayfaCipleri(r, sek, function () { onerilerEkrani('taze'); }));
     var cs = r.cevapSay || {}, sekmeler = (cs.cevap || cs.eskiKayit || sek !== 'kontrol') ? h('div', { class: 'fl' }, [['kontrol', 'Tümü'], ['cevapUyan', 'Eski cevap · uyan ' + (cs.cevapUyan || 0)], ['cevapUymayan', 'Uymayan ' + (cs.cevapUymayan || 0)], ['eskiKayit', 'Eski kayıtlar ' + (cs.eskiKayit || 0)]].map(function (x) { return h('button', { class: 'chip' + (sek === x[0] ? ' s' : ''), onclick: function () { S.oneriSekme = x[0]; onerilerEkrani(); } }, x[1]); })) : null;
     if (sek === 'cevapUymayan') return uymayanCiz(kap, r, sekmeler, bilgi);
@@ -750,7 +786,7 @@
         catch (e) { hata = e; break; }
       }
       if (hata) toast(bitti + ' öneri onaylandı (' + satir + ' satır), ' + (liste2.length - bitti) + ' kaldı · ' + hataMetni(hata) + ' · tekrar dene');
-      else toast(satir + ' satır deftere taşındı' + (atlanan ? ' · ' + atlanan + ' atlandı' : '') + (son && son.geriAl ? ' · geri al yalnız son paketi alır' : ''), son && son.geriAl ? 'Son paketi geri al' : null, async function () { try { await api('geriAl'); S.onb = {}; onerilerEkrani('taze'); } catch (e) { toast(hataMetni(e)); } });
+      else toast(satir + ' satır deftere taşındı' + (atlanan ? ' · ' + atlanan + ' atlandı' : '') + (son && son.geriAl ? ' · geri al yalnız son paketi alır' : ''), son && son.geriAl ? 'Son paketi geri al' : null, async function () { try { await api('geriAl'); S.onb = {}; onerilerEkrani('yeniden'); } catch (e) { toast(hataMetni(e)); } });
       if (bitti) oneriDus(sek, liste2.slice(0, bitti)); else onerilerEkrani('yeniden');
     }
     function onayla(k, b) { onaylaGonder([k.anahtar], b || h('button')); }
@@ -862,7 +898,7 @@
       if (!await onayla(nolar.length ? 'Hepsi onaylansın mı?' : 'Görüldü sayılsın mı?', ac, { ad: nolar.length ? 'Onayla' : 'Gördüm' })) return;
       var gd = { nolar: nolar }; if (bilgiVar) gd.bilgi = bilgiSon;                              // 2.16: bilgiSon yoksa alan gönderilmez (eski sunucu)
       onay.disabled = true; try { var x = await api('haftaOnayla', gd); toast((nolar.length ? (x.teyit || 0) + ' satır onaylandı' : 'Görüldü') + (x.duzeltme ? ' · ' + x.duzeltme + ' düzeltme' : '') + (x.geriAl ? ' · ' + x.geriAl + ' silinmiş' : '') + (x.bilgi ? ' · ' + x.bilgi + ' bilgi görüldü' : '')); } catch (e) { toast(hataMetni(e)); }
-      S.onb = {}; haftaOnayEkrani(); } }, adOnay);
+      onbBayat(); haftaOnayEkrani(); } }, adOnay);
     var ozet = r.adet ? r.adet + ' satır · toplam ' + para(r.toplam) + ' ₺' + (r.degisen ? ' · ' + r.degisen + ' satır Tasdik’te değişmiş' : '') + (r.kalan ? ' · ' + r.kalan + ' satır daha: onaydan sonra gelir' : '') : 'Onay bekleyen satır yok';
     kap.replaceChildren(ust, baslik('Haftalık onay', ''), h('div', { class: 'muted sm', style: { margin: '0 0 8px' } }, ozet + (bl.length ? ' · ' + bl.length + ' bilgi satırı' : '')),
       h('div', null, gruplar), bilgiEl, sorEl, h('div', { class: 'yapisik' }, onay));
@@ -895,10 +931,10 @@
       adet.oninput = durum; if (fiyat) fiyat.oninput = durum;
       kaydet.onclick = async function () {
         kaydet.disabled = true; try { var r = await api('acilisYaz', { kimlik: k.kimlik, surum: k.surum, ozet: k.ozet, adet: sayiOku(adet.value), fiyat: fiyat ? sayiOku(fiyat.value) : undefined }); }
-        catch (e) { kaydet.disabled = false; if (e.kod === 'guncel') { kapat(); S.onb = {}; sorularEkrani(S.sekme, 'taze'); } return toast(hataMetni(e)); }
+        catch (e) { kaydet.disabled = false; if (e.kod === 'guncel') { kapat(); S.onb = {}; sorularEkrani(S.sekme, 'yeniden'); } return toast(hataMetni(e)); }
         if (r.kuru) { kaydet.disabled = false; return toast('Yazılmadı: ' + (r.neden || 'kuru kip')); }
-        kapat(); S.onb = {}; it.done = true; it.sonuc = 'devir yazıldı'; if (it.el) it.el.replaceWith(kartOge(it));
-        toast('Devir satırı yazıldı', r.geriAl ? 'Geri al' : null, async function () { try { await api('geriAl'); S.onb = {}; sorularEkrani(S.sekme, 'taze'); } catch (e) { toast(hataMetni(e)); } });
+        kapat(); kartDus(k.anahtar); onbBayat(); it.done = true; it.sonuc = 'devir yazıldı'; if (it.el) it.el.replaceWith(kartOge(it));
+        toast('Devir satırı yazıldı', r.geriAl ? 'Geri al' : null, async function () { try { await api('geriAl'); S.onb = {}; sorularEkrani(S.sekme, 'yeniden'); } catch (e) { toast(hataMetni(e)); } });
       };
       sy.replaceChildren(h('div', { class: 'tut' }), h('div', { class: 'b18' }, b.kod + ': ' + tarihKisa(b.tarih) + ' ' + b.tarih.slice(0, 4) + ' adedi'),
         h('div', { class: 'muted sm', style: { margin: '4px 0 8px' } }, 'Defterdeki adet şimdi ' + String(b.adetSimdi).replace('.', ',') + ' · cari ' + b.cari + (b.fiyat != null ? ' · fiyat ' + String(b.fiyat).replace('.', ',') + ' ₺ (' + tarihKisa(b.fiyatTarihi) + ')' : ' · fiyat bulunamadı: gir')),
@@ -910,10 +946,20 @@
   function opSatiri(ikon, ad, alt, sag, onclick, renk) {
     return h('button', { class: 'op', onclick: onclick }, h('span', { class: 'ik ' + (renk || 'mavi') }, ikon), h('span', { class: 'g' }, h('b', null, ad), h('span', { class: 'muted sm' }, alt)), h('span', { class: 'muted sm sag' }, sag || ''));
   }
+  /** 2.17: İşlemler son bilinen durumla anında açılır; 30 sn'den eskiyse yenisi arkada istenir ve gelince ekran yeniden çizilir. */
   async function islemlerEkrani() {
-    var kap = ekranHazir(false); kap.replaceChildren(baslik('İşlemler', ''), yukleniyor());
+    var kap = ekranHazir(false), son = S.durumSon;
+    if (son) {
+      islemCiz(kap, son.d);
+      if (Date.now() - son.t > 30000) apiOnb('durum', {}, 30000).then(function (d) { if (S.ekran === 'islem' && d !== son.d) islemCiz(ekranHazir(false), d); }, function () { /* eski veri kalır */ });
+      return;
+    }
+    kap.replaceChildren(baslik('İşlemler', ''), yukleniyor());
     var d; try { d = await apiOnb('durum', {}, 30000); } catch (e) { return hataGoster(e); }
     if (S.ekran !== 'islem') return;
+    return islemCiz(kap, d);
+  }
+  async function islemCiz(kap, d) {
     if (d.ayarlar) S.ayar = Object.assign(S.ayar, d.ayarlar);
     onayUyariAl(d);                                                                           // 2.16: işlenmeyen onay şeridi İşlemler'de de
     var son = d.son && d.son[0], okList = d.kontrolListesi || [], sorun = okList.filter(function (x) { return !x.ok; });
@@ -956,7 +1002,7 @@
         if (!cari) return toast('Önce cari seç');
         try { var r = await api('ekle', { tarih: tarih.value, tutar: tutar.value, yon: yon, aciklama: acik.value, cari: cari.cari, etiket: cari.etiket, zorla: !!zorla });
           if (r.tekrar) { if (await onayla('Aynı satır var', 'Aynı tarih, tutar ve açıklama deftere yazılmış. Yine de eklensin mi?', { ad: 'Yine de ekle' })) return kaydet(true); return; }
-          toast('Eklendi: ' + r.ozet); kapat(); S.onb = {}; } catch (e) { toast(hataMetni(e)); }
+          toast('Eklendi: ' + r.ozet); kapat(); onbBayat(); } catch (e) { toast(hataMetni(e)); }
       }
       sy.append(h('div', { class: 'b18' }, 'Nakit harcama ekle'), yonSeg, h('label', { class: 'et' }, 'Tutar (₺)'), tutar, h('label', { class: 'et' }, 'Açıklama'), acik, h('label', { class: 'et' }, 'Tarih'), tarih, h('div', { class: 'muted sm', style: { margin: '2px 0 10px' } }, 'Banka ve kart işlemleri belgeden gelir; burada yalnız elden ödeme.'), cariBtn, h('button', { class: 'btn blok', style: { marginTop: '10px' }, onclick: function () { kaydet(false); } }, 'Deftere yaz'));
     });
@@ -971,6 +1017,7 @@
     [['soru', s.soru], ['oneri', s.kontrol]].forEach(function (p) { var b = document.querySelector('.nav button[data-ad=' + p[0] + '] .rozet'); if (!b) return; b.textContent = p[1] || ''; b.style.display = p[1] ? '' : 'none'; });
   }
   function uygulamaKur() {
+    apiOnb('durum', {}, 120000).catch(function () { /* ekran kendi hatasını gösterir */ });   // 2.17: sorularla aynı anda (ikinci istek yoldakini bekler)
     app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav' }, [['soru', 'Sorular'], ['oneri', 'Öneriler'], ['islem', 'İşlemler']].map(function (x) {
       return h('button', { 'data-ad': x[0], class: S.ekran === x[0] ? 'on' : '', onclick: function () { git(x[0]); } }, h('span', { class: 'ikk' }, ic(x[0], 24), h('span', { class: 'rozet', style: { display: 'none' } })), x[1]);
     })));
