@@ -143,3 +143,4 @@ label.et{display:block;font-size:15px;font-weight:700;color:var(--muted);margin-
 /* 2.16: işlenmeyen onay şeridi (dikkat çeker, kırmızı değil); elden kayıt bildiriminin satırları */
 .serit{background:rgba(245,196,81,.14);border:2px solid var(--sari);border-radius:14px;padding:12px 14px;margin:0 0 12px;color:var(--text);overflow-wrap:anywhere}
 .elle-l{margin-top:8px}.elle-s{align-items:center;border-top:1px solid var(--line);padding:8px 0}
+.taze{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:12px;z-index:50;font-size:15px;font-weight:600;padding:8px 14px;border-radius:999px;background:var(--panel2);color:var(--muted);border:1px solid var(--line);pointer-events:none}
