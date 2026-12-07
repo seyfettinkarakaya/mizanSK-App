@@ -1,10 +1,10 @@
-/* MizanSK mobil uygulama (PWA) · Cep 2.18 (hız 2: son veri cihazda şifreli tutulur, açılış ondan anında, yenisi arkada · 'Yenileniyor' işareti; Öneriler ve haftalık onay açılışta önden istenir; telefonun gördüğü süre sunucuya bildirilir; İşlemler'de mali özet yok) · 2.17 (hız: açılışta sorular ve durum aynı anda; ekranlar bellekteki veriyle anında açılır, yenisi arkada gelir; şifre izni isteğin içinde yenilenir, ayrı çağrı yok; sunucu meşgulse yazım sessizce yeniden denenir; tavsiye kararı arka planda) · 2.16 (haftalık onayda bilgi satırları ve Gördüm, sormadan yazım türleri salt bilgi, işlenmeyen onay şeridi, elden kayıt bildirimi; sunucu yeni alanları dönmezse 2.15 davranışı) · 2.15 (kavram adları: bildirim, tavsiye · Kabul, eşleşmeye Reddet, kendiliğinden yapılanlar · toplu onay; yalnız görünen metin, sunucu sözleşmesi aynı) · 2.14 (haftalık onay: sorusuz yazılanlar tek listede, hepsini onayla, onaya dek geri al; ay sonu teyidi kalktı) · 2.13: borç alma/verme parçasında isteğe bağlı amaç etiketi · 2.12: gelen/giden para seçimi, açılış devri kartı; 2.11: Face ID açılışta kendiliğinden; 2.10: tek kart kuyruğu (Tetkik soruları, Tespit onayları, Müşavir kartları, sistem uyarıları), Öneriler (toplu onay), İşlemler (durum ve Müşavir özeti).
+/* MizanSK mobil uygulama (PWA) · Cep 2.19 (proje: soru kartında, ayrıntıda ve nakit eklemede açık projeler çip olarak; ön seçili gelir, sahip değiştirir; açık proje yoksa görünmez) · 2.18 (hız 2: son veri cihazda şifreli tutulur, açılış ondan anında, yenisi arkada · 'Yenileniyor' işareti; Öneriler ve haftalık onay açılışta önden istenir; telefonun gördüğü süre sunucuya bildirilir; İşlemler'de mali özet yok) · 2.17 (hız: açılışta sorular ve durum aynı anda; ekranlar bellekteki veriyle anında açılır, yenisi arkada gelir; şifre izni isteğin içinde yenilenir, ayrı çağrı yok; sunucu meşgulse yazım sessizce yeniden denenir; tavsiye kararı arka planda) · 2.16 (haftalık onayda bilgi satırları ve Gördüm, sormadan yazım türleri salt bilgi, işlenmeyen onay şeridi, elden kayıt bildirimi; sunucu yeni alanları dönmezse 2.15 davranışı) · 2.15 (kavram adları: bildirim, tavsiye · Kabul, eşleşmeye Reddet, kendiliğinden yapılanlar · toplu onay; yalnız görünen metin, sunucu sözleşmesi aynı) · 2.14 (haftalık onay: sorusuz yazılanlar tek listede, hepsini onayla, onaya dek geri al; ay sonu teyidi kalktı) · 2.13: borç alma/verme parçasında isteğe bağlı amaç etiketi · 2.12: gelen/giden para seçimi, açılış devri kartı; 2.11: Face ID açılışta kendiliğinden; 2.10: tek kart kuyruğu (Tetkik soruları, Tespit onayları, Müşavir kartları, sistem uyarıları), Öneriler (toplu onay), İşlemler (durum ve Müşavir özeti).
  * Veri yalnız imzalı API'den gelir (82_Api.gs). Adres+anahtar cihaz anahtarıyla (IndexedDB, dışa aktarılamaz) şifreli durur; açılışta şifre sorulmaz.
  * Face ID (passkey + PRF) kuruluysa uygulama Face ID ile açılır ve maaş satırları açık gelir; yoksa maaş maskeli gelir, "İçeriği göster" şifre ister (60 sn).
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.18';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.19';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -328,6 +328,14 @@
     if (b) { b.textContent = n ? '✓ ' + n + ' öneriyi onayla' : 'Seçili öneri yok'; b.disabled = !n; }
   }
   /** Soru ekranı: bağlam, büyük karşı taraf + tutar, "Bu ne içindi?", gerekçeli cevaplar (tek dokunuş), Başka cari, açıklama, Atla/Böl. */
+  /** 2.19 (sunucu 3.65): açık projeler varsa Proje çipleri; seçim al/ver işlevleriyle (boş = proje yok). Açık proje yoksa null. */
+  function projeCipleri(al, ver) {
+    var L = (S.ref && S.ref.projeler) || []; if (!L.length) return null;
+    var kut = h('div', { class: 'hizli-satir' });
+    function ciz() { var v = al() || ''; kut.replaceChildren.apply(kut, L.concat(['']).map(function (p) { return h('button', { class: 'chip' + (v === p ? ' s' : ''), type: 'button', onclick: function () { ver(p); ciz(); } }, p || 'Proje yok'); })); }
+    ciz(); return h('div', null, h('div', { class: 'etiket', style: { marginTop: '12px' } }, 'Proje'), kut);
+  }
+  function projeIlk(it) { if (it.proje === undefined) it.proje = it.k.proje || it.k.projeOneri || ''; }
   function soruDetay(i) {
     var it = S.liste[i]; if (!it) return listeCiz();
     S.detay = i; var k = it.k, kap = ekranHazir(false); kap.classList.add('detay');
@@ -353,6 +361,7 @@
         h('button', { class: 'baska2', onclick: async function () { var c = await cariSec({ aciklama: it.acik != null ? it.acik : k.aciklama }); if (c && c.cari) cevapGonder(it, c, { kural: c.kural, aciklama: c.aciklama }); } }, ic('ara', 22), 'Başka bir cari…')));
       if (k.paraSecim) parca.push(h('div', { class: 'cvp' }, cevapSatiri('Seçeneklerle cevapla', 'alacak tahsili · borç alma/verme · başka kullanım · bölerek', null, function () { paraSecimEkrani(it); })));   // 2.12
       if (hz.length) parca.push(h('div', { class: 'hizli-satir' }, hz.map(function (o) { return h('span', { class: 'chip', onclick: function () { cevapGonder(it, { cari: o.cari, etiket: o.etiket.slice() }, {}); } }, o.metin); })));
+      if (!k.gizli && (S.ref.projeler || []).length) { projeIlk(it); parca.push(projeCipleri(function () { return it.proje; }, function (v) { it.proje = v; })); }   // 2.19: ön seçili gelir, sahip değiştirir
       if (!k.gizli && k.adet === 1) parca.push(h('button', { class: 'acik-sat', onclick: function () { ayrintiSayfasi(it); } }, ic('not', 20), h('span', { class: 'muted' }, 'Açıklama: '), h('span', { class: 'g' }, it.acik != null ? it.acik : k.aciklama), h('b', { class: 'mavi' }, 'Düzenle')));
     }
     parca.push(h('div', { class: 'df' }, h('button', { class: 'btn o', onclick: function () { it.atla = true; sonraki(i, 1); } }, 'Atla'),
@@ -389,9 +398,9 @@
         setler.replaceChildren.apply(setler, ol.filter(function (o) { return etMetni(o); }).map(function (o) { return h('span', { class: 'chip', onclick: function () { sec.etiket = o.slice(); etCiz(); } }, etMetni(o)); }));
       }
       var bankaM = k.bankaAcik || k.aciklama, acikCip = h('div', { class: 'hizli-satir' }, (k.acikOneri || []).concat([bankaM]).filter(function (v, j, a) { return v && a.indexOf(v) === j; }).map(function (v) { return h('span', { class: 'chip', onclick: function () { acik.value = v; } }, v === bankaM ? 'Banka metni' : v); }));
-      cariCiz(); etCiz();
+      cariCiz(); etCiz(); if ((S.ref.projeler || []).length) projeIlk(it);
       sy.append(cariSat, h('div', { class: 'etiket', style: { marginTop: '14px' } }, 'Açıklama'), acik, acikCip,
-        h('div', { class: 'etiket', style: { marginTop: '14px' } }, 'Etiket'), setler, etKutu,
+        h('div', { class: 'etiket', style: { marginTop: '14px' } }, 'Etiket'), setler, etKutu, projeCipleri(function () { return it.proje; }, function (v) { it.proje = v; }),
         h('label', { class: 'muted sm', style: { display: 'flex', gap: '10px', alignItems: 'center', minHeight: '48px' } }, kural, 'Bu satıcı hep böyle (kural)'),
         k.bankaAcik && k.bankaAcik !== k.aciklama ? h('div', { class: 'muted sm', style: { marginBottom: '8px' } }, 'Banka metni: ' + k.bankaAcik) : null,
         h('div', { class: 'satir-btn' }, h('button', { class: 'btn o', onclick: kapat }, 'Vazgeç'), h('button', { class: 'btn', style: { flex: 1 }, onclick: function () {
@@ -414,7 +423,7 @@
     if (S.detay != null) sonraki(idx, 1); else if (it.el) it.el.replaceWith(satirOge(it, idx));
     topluCiz();
     kuyrukEkle(async function () {
-      try { await api('cevapla', { anahtar: k.anahtar, cari: sec.cari, etiket: sec.etiket, kural: !!(ek && ek.kural), mod: 'soru', aciklama: ac && ac !== k.aciklama ? ac : undefined, ip: k.ip, siparisNo: k.siparis && k.siparis.kesin ? k.siparis.no : undefined }); }
+      try { await api('cevapla', { anahtar: k.anahtar, cari: sec.cari, etiket: sec.etiket, kural: !!(ek && ek.kural), mod: 'soru', aciklama: ac && ac !== k.aciklama ? ac : undefined, ip: k.ip, siparisNo: k.siparis && k.siparis.kesin ? k.siparis.no : undefined, proje: it.proje === undefined ? undefined : it.proje }); }
       catch (e) {
         if (/Soru bulunamad/.test(e.message)) { toast('Bu soru zaten cevaplanmış'); return; }
         it.done = false; it.sonuc = ''; if (it.el && S.detay == null) it.el.replaceWith(satirOge(it, idx));
@@ -583,7 +592,7 @@
     S.onb[anah] = { r: r, t: Date.now() }; soruRefAl(r); yerelYaz(anah, r);
     return r;
   }
-  function soruRefAl(r) { S.ref = { cariler: r.cariler, cariOneri: r.cariOneri, bankalar: r.bankalar, etiketHavuzu: r.etiketHavuzu || {}, kisiler: r.kisiler || [] }; S.kisayollar = r.kisayollar || []; S.bugunIso = r.bugun; S.sayilar = r.sayilar || S.sayilar; rozetleriCiz(); }
+  function soruRefAl(r) { S.ref = { cariler: r.cariler, cariOneri: r.cariOneri, bankalar: r.bankalar, etiketHavuzu: r.etiketHavuzu || {}, kisiler: r.kisiler || [], projeler: r.projeler || [] }; S.kisayollar = r.kisayollar || []; S.bugunIso = r.bugun; S.sayilar = r.sayilar || S.sayilar; rozetleriCiz(); }
   /** 2.10 Sorular: tek kart kuyruğu (sunucu sıralar: kritik, Tetkik, Tespit, Müşavir); çipler yalnız süzer. */
   var SUZGEC_ = { hepsi: function () { return true; }, musavir: function (k) { return k.tip === 'musavir' || k.tip === 'uyari'; }, hesap: function (k) { return (k.tip === 'soru' && k.kaynak === 'hesap') || k.tip === 'onay'; }, kart: function (k) { return k.tip === 'soru' && k.kaynak === 'kart'; } };
   async function sorularEkrani(sekme, mod2) {
@@ -1030,18 +1039,18 @@
   function ekleSayfasi() {
     altSayfa(async function (sy, kapat) {
       if (!S.ref) { sy.appendChild(yukleniyor()); try { await soruListesiAl('kart', false); } catch (e) { sy.replaceChildren(h('div', { class: 'bos' }, hataMetni(e))); return; } sy.replaceChildren(h('div', { class: 'tut' })); }
-      var bugun = S.bugunIso || new Date().toISOString().slice(0, 10), cari = null;
+      var bugun = S.bugunIso || new Date().toISOString().slice(0, 10), cari = null, proje = '';
       var tutar = h('input', { class: 'alan', type: 'text', inputmode: 'decimal', placeholder: '0,00', style: { fontSize: '30px', fontWeight: '700', minHeight: '64px' }, autocomplete: 'off' }), acik = h('input', { class: 'alan', type: 'text', placeholder: 'Açıklama', maxlength: '120' });
       var tarih = h('input', { class: 'alan', type: 'date', value: bugun });                         // 2.10: yalnız nakit (elden); banka ve kart işlemi belgeden gelir
       var yon = 'gider', yonSeg = h('div', { class: 'seg' }, h('button', { class: 'on', onclick: function () { yon = 'gider'; yonSeg.children[0].className = 'on'; yonSeg.children[1].className = ''; } }, 'Gider'), h('button', { onclick: function () { yon = 'gelir'; yonSeg.children[1].className = 'on'; yonSeg.children[0].className = ''; } }, 'Gelir'));
       var cariBtn = h('button', { class: 'btn o blok', onclick: async function () { var c = await cariSec(null); if (c) { cari = c; cariBtn.textContent = c.cari + (c.etiket.filter(String).length ? ' · ' + c.etiket.filter(String).join(' / ') : ''); } } }, 'Cari seç');
       async function kaydet(zorla) {
         if (!cari) return toast('Önce cari seç');
-        try { var r = await api('ekle', { tarih: tarih.value, tutar: tutar.value, yon: yon, aciklama: acik.value, cari: cari.cari, etiket: cari.etiket, zorla: !!zorla });
+        try { var r = await api('ekle', { tarih: tarih.value, tutar: tutar.value, yon: yon, aciklama: acik.value, cari: cari.cari, etiket: cari.etiket, proje: proje || undefined, zorla: !!zorla });
           if (r.tekrar) { if (await onayla('Aynı satır var', 'Aynı tarih, tutar ve açıklama deftere yazılmış. Yine de eklensin mi?', { ad: 'Yine de ekle' })) return kaydet(true); return; }
           toast('Eklendi: ' + r.ozet); kapat(); onbBayat(); } catch (e) { toast(hataMetni(e)); }
       }
-      sy.append(h('div', { class: 'b18' }, 'Nakit harcama ekle'), yonSeg, h('label', { class: 'et' }, 'Tutar (₺)'), tutar, h('label', { class: 'et' }, 'Açıklama'), acik, h('label', { class: 'et' }, 'Tarih'), tarih, h('div', { class: 'muted sm', style: { margin: '2px 0 10px' } }, 'Banka ve kart işlemleri belgeden gelir; burada yalnız elden ödeme.'), cariBtn, h('button', { class: 'btn blok', style: { marginTop: '10px' }, onclick: function () { kaydet(false); } }, 'Deftere yaz'));
+      sy.append(h('div', { class: 'b18' }, 'Nakit harcama ekle'), yonSeg, h('label', { class: 'et' }, 'Tutar (₺)'), tutar, h('label', { class: 'et' }, 'Açıklama'), acik, h('label', { class: 'et' }, 'Tarih'), tarih, h('div', { class: 'muted sm', style: { margin: '2px 0 10px' } }, 'Banka ve kart işlemleri belgeden gelir; burada yalnız elden ödeme.'), cariBtn, projeCipleri(function () { return proje; }, function (v) { proje = v; }), h('button', { class: 'btn blok', style: { marginTop: '10px' }, onclick: function () { kaydet(false); } }, 'Deftere yaz'));
     });
   }
 

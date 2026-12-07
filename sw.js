@@ -1,5 +1,5 @@
 /* Uygulama kabuğu önbellekten anında açılır, yenisi arkada iner (sonraki açılışta devreye girer). API yanıtları ASLA önbelleğe alınmaz (finansal veri; 2.18: son veri cihaz anahtarıyla şifreli IndexedDB'de, sw değil). */
-const SURUM = 'mizansk-kabuk-43';
+const SURUM = 'mizansk-kabuk-44';
 const KABUK = ['./', 'index.html', 'style.css', 'app.js', 'crypto.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(SURUM).then(c => c.addAll(KABUK.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== SURUM).map(x => caches.delete(x)))).then(() => self.clients.claim())); });
