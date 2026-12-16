@@ -4,7 +4,7 @@
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.21';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.22';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -26,7 +26,14 @@
     yuz: '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="9" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r=".9" fill="currentColor" stroke="none"/><path d="M12 10v3h-1M9 15.5c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5"/>',
     uyari: '<path d="M12 4l9 16H3z"/><path d="M12 10v4"/>', ara: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', sag: '<path d="M9 6l6 6-6 6"/>', not: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8 9h8M8 13h5"/>', geri: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/>',
     bugun: '<path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4.2-4.2"/><circle cx="12" cy="16" r="1.3" fill="currentColor" stroke="none"/><path d="M4 20h16"/>',   // 2.20: Pano › Bugün
-    nereye: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l7.8 4.5"/>'                                                                                 // 2.20: Pano › Nereye
+    nereye: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l7.8 4.5"/>',                                                                                // 2.20: Pano › Nereye
+    // 2.22: telefonun alt çubuğu (rapor grupları, Tümü) ve başlık (yenile, İşler)
+    selale: '<rect x="3.5" y="4" width="6" height="4" rx="1"/><rect x="9.5" y="10" width="5.5" height="4" rx="1"/><rect x="15" y="16" width="5.5" height="4" rx="1"/>',
+    varlik: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.3" fill="currentColor" stroke="none"/>',
+    hak: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7.4a4.1 4.1 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
+    tumu: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+    yenile: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.8h-4.8"/>',
+    isler: '<path d="M4 13l2.6-7.2A2 2 0 0 1 8.5 4.5h7a2 2 0 0 1 1.9 1.3L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13h4.5l1.2 2.2h4.6l1.2-2.2H20"/>'
   };
   function ic(n, z) { var s = h('span', { class: 'ic' }); s.innerHTML = '<svg width="' + (z || 22) + '" height="' + (z || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + IC[n] + '</svg>'; return s; }
   function para(n) { return Number(n).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -1073,48 +1080,91 @@
   var PANO = null, DEPO_KURUM = 'mizansk.kurum';
   function pano() {
     if (!PANO) PANO = window.MizanPano({ h: h, S: S, api: api, Depo: function () { return Depo; }, ekranHazir: ekranHazir, yukleniyor: yukleniyor, toast: toast, hataMetni: hataMetni,
-      tazeIsaret: tazeIsaret, gizliAc: gizliAc, git: git, ic: ic, kilitle: function () { kurumKilit(); } });
+      tazeIsaret: tazeIsaret, gizliAc: gizliAc, git: git, ic: ic, kilitle: function () { kurumKilit(); }, isDugme: isDugme });
     return PANO;
   }
   function kurumMu() { return !!(S.cfg && S.cfg.okur); }
   function panoEkrani(ad) { return !!ad && !!window.MizanPano && pano().raporVar(ad); }   // 2.21: Bugün, Nereye ve bütün rapor ekranları
   function genisMi() { return !!(window.matchMedia && window.matchMedia('(min-width:1100px)').matches); }
 
-  var EKRANLAR = { soru: function () { return sorularEkrani(); }, oneri: function () { return onerilerEkrani(); }, islem: islemlerEkrani };   // 2.10: Yapıştır kalktı (yeni defterde karşılığı yok)
-  function yenile() { S.altEkran = null; if (kurumMu() && !panoEkrani(S.ekran)) S.ekran = 'bugun'; if (panoEkrani(S.ekran)) return pano().ekran(S.ekran); return (EKRANLAR[S.ekran] || EKRANLAR.soru)(); }   // 2.21: rapor ekranları pano.js'ten
-  /** 2.20: telefonda Nereye ayrı düğme değildir (Pano'nun içinde): Pano düğmesi yanar. Pano ekranında kabuk genişler. */
+  // ---------------------------------------------------------------- 2.22: telefonda rapor odaklı düzen
+  // Telefon (<1100 px) raporla açılır; altta rapor grupları (ilk dördü) ve Tümü; grubun ekranları başlığın altında sekme (pano.js ustKur).
+  // Sorular, Öneriler, İşlemler yan işlevdir: başlıktaki İşler düğmesinde (rozet yalnız onay bekleyen soru sayısı) ve Tümü'nün sonunda. Bilgisayarın yan menüsü değişmedi.
+  var ACILIS = 'selale', ALTTA = 4, GRUP_IKON = { Genel: 'selale', Masraf: 'nereye', 'Varlık': 'varlik', Hak: 'hak' }, IS_ADI = { soru: 'Sorular', oneri: 'Öneriler', islem: 'İşlemler' };
+  function isSayi() { return (S.sayilar || {}).soru || 0; }
+  function isDugme() {
+    if (kurumMu()) return null; var n = isSayi();
+    return h('button', { class: 'pn-btn pn-is', 'aria-label': 'İşler' + (n ? ', ' + n + ' soru bekliyor' : ''), onclick: isMenu }, ic('isler', 20), h('span', { class: 'pn-is-r', style: { display: n ? '' : 'none' } }, String(n || '')));
+  }
+  function isMenu() {
+    var ort = h('div', { class: 'pn-ort pn-ort-alt' }), s = S.sayilar || {};
+    function kapat() { ort.remove(); document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') kapat(); }
+    function oge(ad, alt, n) { return h('button', { class: 'pn-is-i', 'data-ad': ad, onclick: function () { kapat(); git(ad); } }, h('span', { class: 'ikk' }, ic(ad, 22)), h('span', { class: 'pn-is-m' }, h('b', null, IS_ADI[ad]), h('span', null, alt)), n ? h('span', { class: 'pn-is-r' }, String(n)) : null); }
+    ort.addEventListener('click', function (e) { if (e.target === ort) kapat(); }); document.addEventListener('keydown', esc);
+    var kutu = h('div', { class: 'pn-alt-sayfa', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'İşler' }, h('div', { class: 'pn-alt-tut' }),
+      h('div', { class: 'pn-alt-bas' }, h('b', null, 'İşler'), h('button', { class: 'pn-btn', onclick: kapat }, 'Kapat')),
+      oge('soru', 'Onay bekleyen hareketler', s.soru), oge('oneri', 'Toplu onay ve kendiliğinden yapılanlar', s.kontrol), oge('islem', 'Sistem durumu, kurum anahtarı, ayarlar', 0));
+    ort.appendChild(kutu); document.body.appendChild(ort); kutu.querySelector('.pn-is-i').focus();
+  }
+  /** Tümü: bütün raporlar gruplu, her satırda ekranın ilk rakamı; sonda İşler (kurumda yok). */
+  function tumuEkrani() {
+    var kap = ekranHazir(false), s = S.sayilar || {}, kurum = kurumMu();
+    function sat(ad, metin, b, n) {
+      b = b || {};
+      return h('button', { class: 'tm-sat', 'data-ad': ad, onclick: function () { git(ad); } }, h('span', { class: 'tm-ad' }, metin, b.e ? h('small', null, b.e) : null),
+        b.k ? h('span', { class: 'tm-d tm-k' }, ic('kilit', 16), kurum ? 'onayla' : 'şifreyle') : b.d ? h('span', { class: 'tm-d num' + (b.kirmizi ? ' kirmizi' : '') }, b.d) : null,
+        n ? h('span', { class: 'pn-is-r' }, String(n)) : null, h('span', { class: 'tm-ok', 'aria-hidden': 'true' }, '›'));
+    }
+    function ciz() {
+      if (S.ekran !== 'tumu') return; var y = kap.scrollTop;
+      kap.replaceChildren(h('div', { class: 'pn tm' }, h('header', { class: 'pn-ust' }, h('div', { class: 'pn-bas' }, h('h1', null, 'Tümü')), h('div', { class: 'pn-eylem' }, isDugme())),
+        pano().ekranlar().map(function (g) { return h('section', { class: 'tm-g' }, h('h2', null, g[0]), g[1].map(function (x) { return sat(x[0], x[1], pano().baslik(x[0])); })); }),
+        kurum ? null : h('section', { class: 'tm-g' }, h('h2', null, 'İşler'), sat('soru', 'Sorular', { e: 'onay bekleyen hareketler' }, s.soru), sat('oneri', 'Öneriler', { e: 'toplu onay' }, s.kontrol), sat('islem', 'İşlemler', { e: 'sistem durumu, kurum anahtarı' }))));
+      kap.scrollTop = y;
+    }
+    ciz(); pano().baslikHazirla(ciz);
+  }
+  var EKRANLAR = { soru: function () { return sorularEkrani(); }, oneri: function () { return onerilerEkrani(); }, islem: islemlerEkrani, tumu: tumuEkrani };   // 2.10: Yapıştır kalktı (yeni defterde karşılığı yok)
+  function kurumGecer(ad) { return panoEkrani(ad) || ad === 'tumu'; }                                // kurumda yalnız raporlar ve Tümü
+  function yenile() { S.altEkran = null; if (kurumMu() && !kurumGecer(S.ekran)) S.ekran = ACILIS; if (panoEkrani(S.ekran)) return pano().ekran(S.ekran); return (EKRANLAR[S.ekran] || EKRANLAR.soru)(); }   // 2.21: rapor ekranları pano.js'ten
+  /** Yan menüde ekranın düğmesi, alt çubukta grubunun düğmesi yanar (altta olmayan grup ve İşler için Tümü). Rapor ekranında kabuk genişler. */
   function navIsaret() {
-    var ad = S.ekran;
-    document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.ad === ad); b.classList.toggle('on-d', ad !== 'bugun' && panoEkrani(ad) && b.dataset.ad === 'bugun'); });   // 2.21: telefonda bütün raporlar Pano düğmesinde
-    app.classList.toggle('pn-mod', panoEkrani(ad));
+    var ad = S.ekran, g = panoEkrani(ad) ? pano().grupBul(ad) : null, L = pano().ekranlar(), alt = g && L.indexOf(g) < ALTTA ? g[0] : 'Tümü';
+    document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.g ? b.dataset.g === alt : b.dataset.ad === ad); });
+    app.classList.toggle('pn-mod', panoEkrani(ad) || ad === 'tumu');
   }
   function git(ad) {
-    if (kurumMu() && !panoEkrani(ad)) ad = 'bugun';
+    if (kurumMu() && !kurumGecer(ad)) ad = ACILIS;
     var once = S.ekran; S.ekran = ad;
+    var g = panoEkrani(ad) ? pano().grupBul(ad) : null; if (g) { S.grupSon = S.grupSon || {}; S.grupSon[g[0]] = ad; }   // grup düğmesi son açılan ekrana döner
     if (PANO && panoEkrani(once) && !panoEkrani(ad)) PANO.birak();
     navIsaret(); return yenile();
   }
   function rozetleriCiz() {
-    var s = S.sayilar || {};
+    var s = S.sayilar || {}, n = isSayi();
     [['soru', s.soru], ['oneri', s.kontrol]].forEach(function (p) { var b = document.querySelector('.nav button[data-ad=' + p[0] + '] .rozet'); if (!b) return; b.textContent = p[1] || ''; b.style.display = p[1] ? '' : 'none'; });
+    document.querySelectorAll('.pn-is .pn-is-r').forEach(function (r) { r.textContent = n || ''; r.style.display = n ? '' : 'none'; r.parentNode.setAttribute('aria-label', 'İşler' + (n ? ', ' + n + ' soru bekliyor' : '')); });
   }
   async function uygulamaKur() {
     var kurum = kurumMu();
-    if (!S.ilkEkran) { S.ilkEkran = true; if ((kurum || genisMi()) && !panoEkrani(S.ekran)) S.ekran = 'bugun'; }   // 2.20: bilgisayarda Pano ile açılır
-    if (kurum && !panoEkrani(S.ekran)) S.ekran = 'bugun';
+    if (!S.ilkEkran) { S.ilkEkran = true; if (!panoEkrani(S.ekran)) S.ekran = ACILIS; }       // 2.22: telefonda da bilgisayarda da Şelale ile açılır
+    if (kurum && !kurumGecer(S.ekran)) S.ekran = ACILIS;
     if (!kurum) {                                                                                // 2.20: kurum kipinde cihazda kopya yok, öteki ekranlar yok
       try { await yerelYukle(); } catch (e) { /* kopya yoksa ekranlar sunucudan */ }             // 2.18: son veriyle anında açılış
       try { await pano().kopyaYukle(); } catch (e) { /* Pano kopyası yoksa sunucudan */ }
       apiOnb('durum', {}, 120000).catch(function () { /* ekran kendi hatasını gösterir */ });   // 2.17: sorularla aynı anda (ikinci istek yoldakini bekler)
       setTimeout(ondenIste, 2500);                                                               // 2.18: Öneriler ve haftalık onay önden (sayfa geçişi beklemez)
     }
-    function dugme(x) {
-      var rapor = x[0] !== 'bugun' && panoEkrani(x[0]);                                         // 2.21: rapor düğmeleri yalnız bilgisayarın yan menüsünde (telefonda Raporlar menüsü)
-      return h('button', { 'data-ad': x[0], class: (S.ekran === x[0] ? 'on' : '') + (rapor ? ' nav-r' : ''), onclick: function () { git(x[0]); } }, h('span', { class: 'ikk' }, IC[x[0]] ? ic(x[0], 24) : null, h('span', { class: 'rozet', style: { display: 'none' } })),
-        h('span', { class: 'nav-ad' }, x[1]), x[2] ? h('span', { class: 'nav-ad-d' }, x[2]) : null);
+    function dugme(x) {                                                                          // bilgisayarın yan menüsü (telefonda gizli)
+      return h('button', { 'data-ad': x[0], class: S.ekran === x[0] ? 'on' : '', onclick: function () { git(x[0]); } }, h('span', { class: 'ikk' }, h('span', { class: 'rozet', style: { display: 'none' } })), h('span', { class: 'nav-ad' }, x[1]));
     }
-    var gruplar = pano().ekranlar().map(function (g) { return [h('div', { class: 'nav-grup' }, g[0])].concat(g[1].map(function (x) { return dugme(x[0] === 'bugun' ? ['bugun', x[1], 'Pano'] : x); })); });
-    app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav' + (kurum ? ' nav-kurum' : ''), 'aria-label': 'Menü' }, gruplar,
+    function altDugme(ad, ikon, metin, fn) {                                                     // 2.22: telefonun alt çubuğu (bilgisayarda gizli)
+      return h('button', { 'data-g': ad, class: 'nav-g', onclick: fn }, h('span', { class: 'ikk' }, ic(ikon, 24)), h('span', { class: 'nav-ad' }, metin));
+    }
+    var L = pano().ekranlar(), gruplar = L.map(function (g) { return [h('div', { class: 'nav-grup' }, g[0])].concat(g[1].map(dugme)); });
+    var alt = L.slice(0, ALTTA).map(function (g) { return altDugme(g[0], GRUP_IKON[g[0]] || 'tumu', g[0], function () { git((S.grupSon && S.grupSon[g[0]]) || g[1][0][0]); }); }).concat([altDugme('Tümü', 'tumu', 'Tümü', function () { git('tumu'); })]);
+    app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav' + (kurum ? ' nav-kurum' : ''), 'aria-label': 'Menü' }, alt, gruplar,
       kurum ? null : [h('div', { class: 'nav-grup' }, 'İşler'), dugme(['soru', 'Sorular']), dugme(['oneri', 'Öneriler']), dugme(['islem', 'İşlemler'])]));
     navIsaret(); yenile();
     if (!kurum) kurumIstekBak();                                                                 // 2.21: iş bilgisayarı maaşlı görünüm istedi mi
@@ -1198,7 +1248,7 @@
         S.cfg = { url: u, token: t, okur: true };
         await api('ping');
         localStorage.setItem(DEPO_KURUM, JSON.stringify(await MC.sifrele(p, { url: u, token: t })));
-        S.ekran = 'bugun'; S.kilitli = false; S.sonEtkin = Date.now(); uygulamaKur();
+        S.ekran = ACILIS; S.kilitli = false; S.sonEtkin = Date.now(); uygulamaKur();
       } catch (e) { S.cfg = null; hata.textContent = hataMetni(e); dugme.disabled = false; dugme.textContent = 'Kur'; }
     };
     app.replaceChildren(h('div', { class: 'giris' }, h('img', { class: 'logo', src: 'icon.svg', alt: '' }), h('h1', null, 'Kurum bilgisayarı'),
@@ -1218,7 +1268,7 @@
       dugme.disabled = true; dugme.textContent = 'Açılıyor…';
       try {
         var c = await MC.coz(sf.value, kayit);
-        S.kurumYanlis = 0; S.cfg = { url: c.url, token: c.token, okur: true }; S.kilitli = false; S.sonEtkin = Date.now(); if (!panoEkrani(S.ekran)) S.ekran = 'bugun'; uygulamaKur();
+        S.kurumYanlis = 0; S.cfg = { url: c.url, token: c.token, okur: true }; S.kilitli = false; S.sonEtkin = Date.now(); if (!panoEkrani(S.ekran)) S.ekran = ACILIS; uygulamaKur();
       } catch (e) {
         S.kurumYanlis = (S.kurumYanlis || 0) + 1; S.kurumBekle = Date.now() + Math.min(60000, 2000 * S.kurumYanlis);
         sf.value = ''; hata.textContent = 'Şifre yanlış'; dugme.disabled = false; dugme.textContent = 'Aç';
@@ -1336,9 +1386,21 @@
     if (S.cfg && !S.kilitli && !kurumMu()) kurumIstekBak();                                      // 2.21: telefon açılınca iş bilgisayarının isteği
   });
 
+  // ---------------------------------------------------------------- 2.22: yeni kabuk arkada inip devreye girince "Yeni sürüm hazır · Yenile"
+  // (sw.js yeni sürümü kurup hemen devreye alır; açık sayfa eski dosyalarla sürer, bir yenileme yeni kabuğu açar). Uygulama öne gelince en çok yarım saatte bir yeni sürüm sorulur.
+  function surumIzle(reg) {
+    var vardi = !!navigator.serviceWorker.controller, son = Date.now();
+    navigator.serviceWorker.addEventListener('controllerchange', function () { if (vardi) surumHazir(); vardi = true; });   // ilk kurulumda uyarı yok
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - son > 1800000) { son = Date.now(); reg.update().catch(function () { /* çevrimdışı */ }); } });
+  }
+  function surumHazir() {
+    if (document.getElementById('surum')) return;
+    document.body.appendChild(h('div', { id: 'surum', class: 'surum', role: 'status' }, h('span', null, 'Yeni sürüm hazır'), h('button', { class: 'btn o', onclick: function () { location.reload(); } }, 'Yenile')));
+  }
+
   // ---------------------------------------------------------------- başlangıç
   (async function basla() {
-    if ('serviceWorker' in navigator) { try { await navigator.serviceWorker.register('sw.js'); } catch (e) { /* çevrimdışı kabuk olmadan da çalışır */ } }
+    if ('serviceWorker' in navigator) { try { surumIzle(await navigator.serviceWorker.register('sw.js')); } catch (e) { /* çevrimdışı kabuk olmadan da çalışır */ } }
     var kurumKayit = null; try { kurumKayit = localStorage.getItem(DEPO_KURUM); } catch (e) { kurumKayit = null; }
     if (kurumKayit) return kurumKilit();                                                         // 2.20: kurum bilgisayarı: her açılışta şifre
     var cfg = null; try { cfg = await Depo.oku(); } catch (e) { cfg = null; }
