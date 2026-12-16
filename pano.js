@@ -8,7 +8,9 @@
   var NS = 'http://www.w3.org/2000/svg', enc = new TextEncoder(), SEMA = 1;
   var AY = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'], GUN = ['Paz', 'Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt'];
   var HUK = { '✓': 'tp', '◆': 'sari', '▲': 'bad', '○': 'gri' }, HUK_SIRA = { '▲': 0, '◆': 1, '✓': 2, '○': 3 }, EI_HUK = { 1: '▲', 2: '◆', 3: '✓', 4: '○' };
-  var SINIF_RENK = ['#338ced', '#e76624', '#00a888'];                       // dataviz denetiminden geçti (koyu zemin, renk körlüğü ayrımı)
+  // 2.23: renkler Sheet raporlarının Klasik paletinden (kademe renkleri), koyu zemin için aynı rengin açık tonu (kontrast ≥3:1). Masraf sınıfları gül kurusunun üç tonu.
+  var KR = { 1: '#558DFE', 2: '#43C6D1', 3: '#398E56', 4: '#D47A84', 5: '#90B529', 6: '#A86CD8', 7: '#DBA928' };
+  var SINIF_RENK = ['#E28690', '#B35C66', '#FEBEC3'];                       // Aile, Ev, Muhtelif
   var NAKDE = ['Hazır', 'Çabuk', 'Vadeli', 'Yavaş', 'Durağan'];
 
   // ---------------------------------------------------------------- sayı, tarih, metin
@@ -491,7 +493,7 @@
     // ---------------------------------------------------------------- Nereye
     function nereye(T) {
       var n = T.n || {};
-      return h('div', null, h('div', { class: 'pn-serit' }, kpiAy(n), kpiYil(n), kpiAsan(n), kpiSinif(n)),
+      return h('div', { class: 'krc kr4' }, h('div', { class: 'pn-serit' }, kpiAy(n), kpiYil(n), kpiAsan(n), kpiSinif(n)),   // 2.23: Masraf kademesinin rengi
         h('div', { class: 'pn-iki pn-iki-n' }, h('div', { class: 'pn-yigin' }, panelCari(n), panelAylar(n)), h('div', { class: 'pn-yigin' }, panelHiz(n), panelYilCari(n))));
     }
     function d_(n, i) { return hv(n.dt, i); }
@@ -626,7 +628,7 @@
             dz ? h('div', null, h('div', { class: 'pn-et' }, 'Bu ay'), h('div', { class: 'pn-orta num' }, tl((dz[3] || 0) + (dz[4] || 0))), h('div', { class: 'pn-alt' }, dz[2] > 0 ? 'bütçe ' + tl(dz[2]) : 'bütçe yok')) : null));
           var veri = o.slice(2, 14).map(function (v, i) { return { ad: AY[i] + (i + 1 === ay ? '*' : ''), deg: [sayi(v) ? Math.max(0, v) : 0], top: sayi(v) ? Math.max(0, v) : 0, soluk: i + 1 === ay, ip: [AY[i] + (i + 1 === ay ? ' (sürüyor)' : ''), tl(v) + ' ₺'] }; }).slice(0, ay);
           var kutu = h('div', { class: 'pn-grafik', role: 'img', 'aria-label': ad + ' ay ay: ' + veri.map(function (v) { return v.ad + ' ' + kisa(v.top); }).join(', ') });
-          kolonlar(kutu, { H: 190, veri: veri, renk: ['#7AA2FF'], cizgi: o[16] > 0 ? o[16] / 12 : null, etiket: function (i) { var b = veri[i].top / 1000; return veri[i].top > 0 ? (b < 10 ? b.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : Math.round(b).toLocaleString('tr-TR')) : null; } });   // hep bin TL
+          kolonlar(kutu, { H: 190, veri: veri, renk: [KR[4]], cizgi: o[16] > 0 ? o[16] / 12 : null, etiket: function (i) { var b = veri[i].top / 1000; return veri[i].top > 0 ? (b < 10 ? b.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : Math.round(b).toLocaleString('tr-TR')) : null; } });   // hep bin TL
           gov.appendChild(h('section', { class: 'pn-panel' }, h('div', { class: 'pn-p-bas' }, h('h2', null, 'Ay ay'), h('span', { class: 'pn-p-sag' }, 'bin TL · * sürüyor')), kutu,
             o[16] > 0 ? h('div', { class: 'pn-lejant' }, h('span', null, h('i', { class: 'pn-lj-kesik' }), 'aylık bütçe payı ' + kisa(o[16] / 12))) : null));
         }
@@ -670,7 +672,7 @@
     }
 
     // 2.21: rapor ekranları (rapor-ekran.js) bu parçalarla çizer
-    var kit = { h: h, sv: sv, P: P, AY: AY, HUK: HUK, NAKDE: NAKDE, SINIF_RENK: SINIF_RENK, sayi: sayi, tl: tl, tlIsaret: tlIsaret, kisa: kisa, yuzde: yuzde, miktar: miktar, gunAy: gunAy, tarihTam: tarihTam,
+    var kit = { h: h, sv: sv, P: P, AY: AY, HUK: HUK, NAKDE: NAKDE, SINIF_RENK: SINIF_RENK, KR: KR, sayi: sayi, tl: tl, tlIsaret: tlIsaret, kisa: kisa, yuzde: yuzde, miktar: miktar, gunAy: gunAy, tarihTam: tarihTam,
       gunSonra: gunSonra, yas: yas, temizMetin: temizMetin, kademeAd: kademeAd, yuvarla: yuvarla, doldur: doldur, panel: panel, rozet: rozet, kilitNot: kilitNot, kpi: kpi, cubuk: cubuk, grafik: grafik,
       ipGoster: ipGoster, ipGizle: ipGizle, odakIp: odakIp, kolonlar: kolonlar, mini: mini, cekmece: cekmece, csvIndir: csvIndir, nakitCiz: function (kutu, w, U, b) { nakitCiz(kutu, w, U, b); },
       kurum: kurum, izin: izin, ac: ac, getirP: getirP, rGecerli: rGecerli, gecerli: gecerli, getir: getir, kilitDugme: kilitDugme, ustKur: ustKur, sonra: sonra, ro: function (r) { ro.push(r); }, temizle: temizle };
