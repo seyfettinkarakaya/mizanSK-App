@@ -358,7 +358,8 @@
         L.filter(function (x) { return !q || x.ad.toLocaleLowerCase('tr').indexOf(q) >= 0; }).forEach(function (x) {
           var g = M.KADEME_AD[M.kno(x.kademe) - 1] + (x.sinif && x.sinif !== M.KADEME_AD[M.kno(x.kademe) - 1] ? ' · ' + M.sade(x.sinif) : '');
           if (g !== son) { son = g; kutu.appendChild(h('div', { class: 'pn-ara-bas' }, g)); }
-          kutu.appendChild(h('button', { class: 'rp-ci' + (x.ad === sec ? ' on' : ''), onclick: function () { durum.cari = x.ad; ciz('cari', true); } }, h('span', null, x.ad), h('span', { class: 'num muted' }, x.ger ? (M.kno(x.kademe) >= 6 ? (x.ger > 0 ? '+' : '−') : '') + kisa(Math.abs(x.ger)) : '')));
+          var bk = cariBakiye(H, x.ad, x.kademe, x.sinif), sag = bk ? (bk.kapali ? 'kapalı' : bk.durum.toLocaleLowerCase('tr') + ' ' + kisa(Math.abs(bk.v))) : (x.ger ? (M.kno(x.kademe) >= 6 ? (x.ger > 0 ? '+' : '−') : '') + kisa(Math.abs(x.ger)) : '');   // 2.24: borç-alacak carisinde bakiye
+          kutu.appendChild(h('button', { class: 'rp-ci' + (x.ad === sec ? ' on' : ''), onclick: function () { durum.cari = x.ad; ciz('cari', true); } }, h('span', null, x.ad), h('span', { class: 'num muted' }, sag)));
         });
         liste.replaceChildren(kutu);
       }
@@ -370,9 +371,11 @@
     }
     function cariGovde(H, ad) {
       var D = M.cariDetay(H, ad), bu = D.bu, I = H.I, isr = D.gider ? 'harcanan' : 'tutar', cr = KR[parseInt(D.kademe, 10)] || RENK[0];   // carinin kademe rengi ('4 Masraf')
+      var bk = cariBakiye(H, ad, D.kademe, D.sinif);   // 2.24: borç-alacak carisinde bakiye önce (bu yılın hareketi bakiye değildir)
       var serit = h('div', { class: 'pn-serit rp-serit3' },
-        B.kpi({ et: 'Bu yıl ' + isr, buyuk: tl(bu.ger), alt1: bu.bt > 0 ? 'bütçe ' + tl(bu.bt) + ' · ' + hukumU(bu.u) : D.kademe + (D.sinif ? ' · ' + M.sade(D.sinif) : ''), cubuk: D.gider ? B.cubuk({ h: bu.ger, p: bu.pln, b: bu.bt }) : null }),
-        B.kpi({ et: 'Yıl sonu', buyuk: tl(bu.ger + bu.pln), alt1: bu.pln ? 'yazılı plan ' + tl(bu.pln) : 'yazılı plan yok' }),
+        bk ? B.kpi({ et: 'Bakiye', buyuk: bk.kapali ? 'Kapalı' : bk.durum + ' ' + tl(Math.abs(bk.v)), alt1: bk.kapali ? 'borç ya da alacak yok' + (bk.plan ? ' · açık plan ' + tl(bk.plan) : '') : [bk.birim, bk.plan ? 'açık plan ' + tl(bk.plan) : ''].filter(Boolean).join(' · ') }) : null,
+        B.kpi({ et: bk ? 'Bu yıl hareket' : 'Bu yıl ' + isr, buyuk: bk ? B.tlIsaret(bu.ger) : tl(bu.ger), alt1: bk ? 'gelen artı, giden eksi · kur farkı hariç' : bu.bt > 0 ? 'bütçe ' + tl(bu.bt) + ' · ' + hukumU(bu.u) : D.kademe + (D.sinif ? ' · ' + M.sade(D.sinif) : ''), cubuk: D.gider ? B.cubuk({ h: bu.ger, p: bu.pln, b: bu.bt }) : null }),
+        bk ? null : B.kpi({ et: 'Yıl sonu', buyuk: tl(bu.ger + bu.pln), alt1: bu.pln ? 'yazılı plan ' + tl(bu.pln) : 'yazılı plan yok' }),
         B.kpi({ et: 'Geçen yıl', buyuk: H.yVar ? tl(D.gyTop) : '…', alt1: H.yVar ? 'aynı dönem ' + tl(topla(D.gy.m.slice(0, H.a), function (v) { return v; })) : 'yükleniyor' }));
       var kA = grafikKutu(ad + ' ay ay'), veri = bu.m.map(function (v, i) { var cur = i + 1 === H.a, gel = i + 1 > H.a; return { ad: AY[i] + (cur ? '*' : ''), deg: [Math.max(0, v)], top: Math.max(0, v), soluk: cur || gel, ip: [AY[i] + (gel ? ' (plan)' : ''), tl(v) + ' ₺'].concat(H.yVar ? ['geçen yıl ' + tl(D.gy.m[i])] : []) }; });
       B.kolonlar(kA, { H: 200, veri: veri, renk: [cr], cizgi: bu.bt > 0 ? bu.bt / 12 : null, etiket: function (i) { return null; } });
@@ -395,6 +398,14 @@
         h('div', { class: 'rp-iki-esit' }, pAy, pYil || pEt), pYil && pEt ? pEt : null, pH);
     }
     function cariAc(ad) { durum.cari = ad; durum.cTum = false; K.git('cari'); }
+    /** 2.24: Mali kademede borç-alacak carisinin bakiyesi (sunucunun `bakiye` tablosu; bütün yıllar). Tabloda yoksa kapalıdır. Kasa ve kredi borç-alacak değildir: null. */
+    function cariBakiye(H, ad, kademe, sinif) {
+      if (M.kno(kademe) !== 6) return null;
+      var b = (M.tablo(H.R, 'bakiye') || []).filter(function (r) { return String(r.Cari) === ad; })[0];
+      if (!b && (ad === 'Kasa' || ['1.Birikim', '5.Akraba', '7.DışBA', '9.Pasif'].indexOf(String(sinif || '')) < 0)) return null;
+      var v = b ? bitis(b.Bakiye) : 0, d = b && /^(Borç|Alacak)$/.test(String(b.Durum)) ? String(b.Durum) : (v > 0 ? 'Borç' : 'Alacak');
+      return { v: v, kapali: Math.abs(v) < 0.5, durum: d, birim: b ? birimDuzen(b.Birim) : '', plan: b ? bitis(b['Açık plan']) : 0 };
+    }
 
     // ================================================================ Tasarruf (yalnız izinle)
     function tasarruf(H) {
