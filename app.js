@@ -1155,7 +1155,7 @@
   function okurSayfasi() {
     altSayfa(function (sy, kapat) {
       var govde = h('div', null, yukleniyor());
-      sy.append(h('div', { class: 'b18' }, 'Kurum bilgisayarı anahtarı'), h('div', { class: 'muted sm', style: { margin: '4px 0 12px' } }, 'Kurum bilgisayarında yalnız Pano açılır ve okunur: maaşı ele veren rakamlar gelmez, bilgisayarda veri saklanmaz, her açılışta senin koyduğun şifre sorulur. Bu anahtar telefonun anahtarı değildir; silince kurumdaki erişim hemen biter.'), govde);
+      sy.append(h('div', { class: 'b18' }, 'Kurum bilgisayarı anahtarı'), h('div', { class: 'muted sm', style: { margin: '4px 0 12px' } }, 'Kurum bilgisayarında yalnız Pano açılır ve okunur: maaşı ele veren rakamlar yalnız sen telefondan onaylarsan 15 dakikalığına gelir, bilgisayarda veri saklanmaz, her açılışta senin koyduğun şifre sorulur. Bu anahtar telefonun anahtarı değildir; silince kurumdaki erişim hemen biter.'), govde);
       async function izinAl() { return !!S.pin || await gizliAc(); }
       function kopya(metin, ad) { if (!navigator.clipboard) return toast('Kopyalanamadı: elle seç'); navigator.clipboard.writeText(metin).then(function () { toast(ad + ' kopyalandı'); }, function () { toast('Kopyalanamadı: elle seç'); }); }
       function goster(anahtar) {
@@ -1202,7 +1202,7 @@
       } catch (e) { S.cfg = null; hata.textContent = hataMetni(e); dugme.disabled = false; dugme.textContent = 'Kur'; }
     };
     app.replaceChildren(h('div', { class: 'giris' }, h('img', { class: 'logo', src: 'icon.svg', alt: '' }), h('h1', null, 'Kurum bilgisayarı'),
-      h('div', { class: 'muted', style: { margin: '6px 0 18px' } }, 'Yalnız Pano açılır ve okunur; maaşı ele veren rakamlar gelmez. Adres ve anahtar bu bilgisayarda yalnız senin şifrenle şifreli durur, rapor verisi saklanmaz; her açılışta şifre sorulur.'),
+      h('div', { class: 'muted', style: { margin: '6px 0 18px' } }, 'Yalnız Pano açılır ve okunur; maaşı ele veren rakamlar yalnız telefondan onayla (15 dakika) gelir. Adres ve anahtar bu bilgisayarda yalnız senin şifrenle şifreli durur, rapor verisi saklanmaz; her açılışta şifre sorulur.'),
       h('label', { class: 'et' }, 'Adres'), url, h('label', { class: 'et' }, 'Kurum anahtarı'), token, h('label', { class: 'et' }, 'Bu bilgisayar için şifre'), sf, sf2, hata, dugme,
       h('button', { class: 'btn g blok', style: { marginTop: '8px' }, onclick: function () { kurulumEkrani(); } }, 'Geri')));
   }
