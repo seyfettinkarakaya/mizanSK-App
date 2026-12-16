@@ -153,7 +153,8 @@ button.pn-cs:hover,button.pn-hz:hover,button.pn-yc:hover,.pn-ys:hover,.pn-ys:foc
 .pn-spark{display:block;height:32px;width:104px}
 .pn-yc{grid-template-columns:minmax(110px,1fr) minmax(80px,1.4fr) 80px}
 .pn-yc-c .pn-cubuk{margin:0}
-.pn-hr{grid-template-columns:76px minmax(0,1fr) auto}
+.pn-hr{grid-template-columns:112px minmax(0,1fr) auto;column-gap:14px}
+.pn-hr-g small{white-space:nowrap}
 .pn-hr.plan{color:var(--muted)}
 .pn-hr.plan .num{font-style:italic}
 .pn-kliste{margin-top:4px}
@@ -261,7 +262,7 @@ button.rp-ad:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .rp-mt tbody tr:hover>*{background:var(--panel2)}
 .rp-t-kademe>*{font-weight:700;color:var(--text)}
 .rp-t-kademe>th,.rp-t-kademe>td{border-top:1px solid #3A4658}
-.rp-t-sinif>*{font-weight:600;color:var(--muted)}
+.rp-t-sinif>*{font-weight:600;color:var(--text)}
 .rp-t-top>*{font-weight:700;border-top:2px solid #3A4658}
 .rp-t-cari>th{padding-left:22px}
 .rp-t-etiket>th{padding-left:36px}.rp-t-etiket>*{color:var(--muted)}
@@ -273,7 +274,8 @@ button.rp-ad:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .rp-b27 td:last-child{white-space:normal}
 
 /* yatay çubuk listesi */
-.rp-yatay{display:flex;flex-direction:column}
+.rp-yatay{display:grid;grid-template-columns:minmax(96px,1.1fr) minmax(60px,2fr) auto}
+.rp-yatay>.rp-y{grid-column:1/-1;grid-template-columns:subgrid}
 .rp-y{display:grid;grid-template-columns:minmax(96px,1.1fr) minmax(60px,2fr) auto;align-items:center;gap:12px;width:100%;min-height:44px;padding:6px 4px;border:0;border-bottom:1px solid var(--line);background:none;font-size:16px;color:var(--text);text-align:left;border-radius:0}
 .rp-y:last-child{border-bottom:0}
 button.rp-y{min-height:48px;cursor:pointer}
