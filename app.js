@@ -4,7 +4,7 @@
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.23';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.24';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -1141,6 +1141,62 @@
     if (PANO && panoEkrani(once) && !panoEkrani(ad)) PANO.birak();
     navIsaret(); return yenile();
   }
+  // ---------------------------------------------------------------- 2.24: telefonda yana kaydırınca sonraki / önceki rapor
+  // Sıra menünün sırası (grup bitince sonraki grubun ilki); ilk ve son ekranda durur. Yana kayan tablo, grafik ve yazı alanında başlayan dokunuş
+  // bugünkü gibi o öğeye kalır; aşağı yukarı kaydırma etkilenmez. Bilgisayarda (≥1100 px) ve İşler ekranlarında yok.
+  var KAYDIR_DISI = 'input, textarea, select, .pn-grafik, .pn-dokun';
+  function grafikMi(t) { var g = t.closest('svg'); return !!g && g.getBoundingClientRect().width > 64; }   // simge değil, grafik
+  function raporSirasi() { var s = []; pano().ekranlar().forEach(function (g) { g[1].forEach(function (x) { s.push(x[0]); }); }); return s; }
+  function yanaKayar(el, kok) {
+    for (; el && el !== kok; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 2) { var o = getComputedStyle(el).overflowX; if (o === 'auto' || o === 'scroll') return true; }
+    }
+    return false;
+  }
+  (function kaydirmaKur() {
+    var dar = window.matchMedia('(max-width: 1099px)'), az = window.matchMedia('(prefers-reduced-motion: reduce)'), b = null, son = 0;
+    function geriKoy(p) { if (!p) return; p.style.transition = 'transform .18s ease, opacity .18s ease'; p.style.transform = ''; p.style.opacity = ''; }
+    document.addEventListener('touchstart', function (e) {
+      b = null;
+      if (e.touches.length !== 1 || !dar.matches || S.kilitli || S.altEkran || !panoEkrani(S.ekran)) return;
+      var kap = document.getElementById('ek'), t = e.target, x = e.touches[0].clientX;
+      if (!kap || !kap.contains(t) || t.closest(KAYDIR_DISI) || grafikMi(t) || yanaKayar(t, kap)) return;
+      if (x < 16 || x > window.innerWidth - 16) return;                                          // ekranın kenarı iOS'un
+      b = { x: x, y: e.touches[0].clientY, t: Date.now(), yon: null, dx: 0, p: kap.firstElementChild };
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+      if (!b || b.yon === 'y' || e.touches.length !== 1) return;
+      var dx = e.touches[0].clientX - b.x, dy = e.touches[0].clientY - b.y;
+      if (!b.yon) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        b.yon = Math.abs(dx) > Math.abs(dy) * 1.5 ? 'x' : 'y'; if (b.yon === 'y') return;
+        b.L = raporSirasi(); b.i = b.L.indexOf(S.ekran);
+      }
+      b.dx = dx; if (!b.p || az.matches) return;
+      var gider = b.i >= 0 && (dx < 0 ? b.i < b.L.length - 1 : b.i > 0);                          // yoksa yaylanır
+      b.p.style.transition = 'none'; b.p.style.transform = 'translateX(' + (gider ? dx : dx / 4) + 'px)';
+      b.p.style.opacity = gider ? String(Math.max(0.4, 1 - Math.abs(dx) / 500)) : '';
+    }, { passive: true });
+    function birak(iptal) {
+      var k = b; b = null; if (!k || k.yon !== 'x') return;
+      son = Date.now();                                                                           // parmağın altındaki düğme tıklanmış sayılmasın
+      var dx = k.dx, hiz = Math.abs(dx) / Math.max(1, Date.now() - k.t), yon = dx < 0 ? 1 : -1, j = k.i + yon;
+      if (iptal || k.i < 0 || j < 0 || j >= k.L.length || !(Math.abs(dx) > 80 || (Math.abs(dx) > 40 && hiz > 0.5))) return geriKoy(k.p);
+      var hedef = k.L[j];
+      function ac() {
+        git(hedef); if (az.matches) return;
+        var y = document.getElementById('ek'), n = y && y.firstElementChild; if (!n) return;
+        n.style.transition = 'none'; n.style.transform = 'translateX(' + (yon * 48) + 'px)'; n.style.opacity = '0'; n.getBoundingClientRect();
+        n.style.transition = 'transform .2s ease-out, opacity .2s ease-out'; n.style.transform = ''; n.style.opacity = '';
+      }
+      if (!k.p || az.matches) return ac();
+      k.p.style.transition = 'transform .14s ease-in, opacity .14s ease-in'; k.p.style.transform = 'translateX(' + (-yon * window.innerWidth * 0.5) + 'px)'; k.p.style.opacity = '0';
+      setTimeout(ac, 140);
+    }
+    document.addEventListener('touchend', function () { birak(false); }, { passive: true });
+    document.addEventListener('touchcancel', function () { birak(true); }, { passive: true });
+    document.addEventListener('click', function (e) { if (Date.now() - son < 400 && e.target.closest && e.target.closest('#ek')) { e.stopPropagation(); e.preventDefault(); } }, true);
+  })();
   function rozetleriCiz() {
     var s = S.sayilar || {}, n = isSayi();
     [['soru', s.soru], ['oneri', s.kontrol]].forEach(function (p) { var b = document.querySelector('.nav button[data-ad=' + p[0] + '] .rozet'); if (!b) return; b.textContent = p[1] || ''; b.style.display = p[1] ? '' : 'none'; });
