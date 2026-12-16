@@ -1,10 +1,10 @@
-/* MizanSK mobil uygulama (PWA) · Cep 2.20 (Pano: raporların ilk iki ekranı Bugün ve Nereye Cep'te, pano.js; bilgisayarda yan menü; kurum kipi: yalnız okuyan anahtar, maaş kapalı, cihazda veri yok, her açılış şifre; sunucu 3.78, K-462) · 2.19 (proje: soru kartında, ayrıntıda ve nakit eklemede açık projeler çip olarak; ön seçili gelir, sahip değiştirir; açık proje yoksa görünmez) · 2.18 (hız 2: son veri cihazda şifreli tutulur, açılış ondan anında, yenisi arkada · 'Yenileniyor' işareti; Öneriler ve haftalık onay açılışta önden istenir; telefonun gördüğü süre sunucuya bildirilir; İşlemler'de mali özet yok) · 2.17 (hız: açılışta sorular ve durum aynı anda; ekranlar bellekteki veriyle anında açılır, yenisi arkada gelir; şifre izni isteğin içinde yenilenir, ayrı çağrı yok; sunucu meşgulse yazım sessizce yeniden denenir; tavsiye kararı arka planda) · 2.16 (haftalık onayda bilgi satırları ve Gördüm, sormadan yazım türleri salt bilgi, işlenmeyen onay şeridi, elden kayıt bildirimi; sunucu yeni alanları dönmezse 2.15 davranışı) · 2.15 (kavram adları: bildirim, tavsiye · Kabul, eşleşmeye Reddet, kendiliğinden yapılanlar · toplu onay; yalnız görünen metin, sunucu sözleşmesi aynı) · 2.14 (haftalık onay: sorusuz yazılanlar tek listede, hepsini onayla, onaya dek geri al; ay sonu teyidi kalktı) · 2.13: borç alma/verme parçasında isteğe bağlı amaç etiketi · 2.12: gelen/giden para seçimi, açılış devri kartı; 2.11: Face ID açılışta kendiliğinden; 2.10: tek kart kuyruğu (Tetkik soruları, Tespit onayları, Müşavir kartları, sistem uyarıları), Öneriler (toplu onay), İşlemler (durum ve Müşavir özeti).
+/* MizanSK mobil uygulama (PWA) · Cep 2.21 (bütün raporlar Pano'da: soldaki menüde Genel, Masraf, Varlık, Hak, Projeler; telefonda Raporlar düğmesi; e-tablo raporlarının yerine; iş bilgisayarında maaşlı görünüm telefondan onayla, 15 dk; sunucu 3.79, K-463) · 2.20 (Pano: raporların ilk iki ekranı Bugün ve Nereye Cep'te, pano.js; bilgisayarda yan menü; kurum kipi: yalnız okuyan anahtar, maaş kapalı, cihazda veri yok, her açılış şifre; sunucu 3.78, K-462) · 2.19 (proje: soru kartında, ayrıntıda ve nakit eklemede açık projeler çip olarak; ön seçili gelir, sahip değiştirir; açık proje yoksa görünmez) · 2.18 (hız 2: son veri cihazda şifreli tutulur, açılış ondan anında, yenisi arkada · 'Yenileniyor' işareti; Öneriler ve haftalık onay açılışta önden istenir; telefonun gördüğü süre sunucuya bildirilir; İşlemler'de mali özet yok) · 2.17 (hız: açılışta sorular ve durum aynı anda; ekranlar bellekteki veriyle anında açılır, yenisi arkada gelir; şifre izni isteğin içinde yenilenir, ayrı çağrı yok; sunucu meşgulse yazım sessizce yeniden denenir; tavsiye kararı arka planda) · 2.16 (haftalık onayda bilgi satırları ve Gördüm, sormadan yazım türleri salt bilgi, işlenmeyen onay şeridi, elden kayıt bildirimi; sunucu yeni alanları dönmezse 2.15 davranışı) · 2.15 (kavram adları: bildirim, tavsiye · Kabul, eşleşmeye Reddet, kendiliğinden yapılanlar · toplu onay; yalnız görünen metin, sunucu sözleşmesi aynı) · 2.14 (haftalık onay: sorusuz yazılanlar tek listede, hepsini onayla, onaya dek geri al; ay sonu teyidi kalktı) · 2.13: borç alma/verme parçasında isteğe bağlı amaç etiketi · 2.12: gelen/giden para seçimi, açılış devri kartı; 2.11: Face ID açılışta kendiliğinden; 2.10: tek kart kuyruğu (Tetkik soruları, Tespit onayları, Müşavir kartları, sistem uyarıları), Öneriler (toplu onay), İşlemler (durum ve Müşavir özeti).
  * Veri yalnız imzalı API'den gelir (82_Api.gs). Adres+anahtar cihaz anahtarıyla (IndexedDB, dışa aktarılamaz) şifreli durur; açılışta şifre sorulmaz.
  * Face ID (passkey + PRF) kuruluysa uygulama Face ID ile açılır ve maaş satırları açık gelir; yoksa maaş maskeli gelir, "İçeriği göster" şifre ister (60 sn).
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.20';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.21';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -42,14 +42,15 @@
     desteklenmiyor: 'Bu işlem yeni defter düzeninde yok', guncel: 'Bildirim güncellendi: yeniden bak', gecersiz: 'Bildirim geçersiz kaldı: koşul kalktı', neden: 'Ret nedeni seç', yetki: 'Bu anahtarla yalnız Pano açılır', pano_yok: 'Pano henüz hazır değil: sunucu bir sonraki turda yazar' };
 
   // Yeniden deneme YALNIZ okuma eylemlerinde: yazan eylem ikinci kez gönderilirse çift kayıt düşer.
-  var OKUMA_ = { sorular: 1, durum: 1, ping: 1, paraPlanlar: 1, haftaOnay: 1, acilisBilgi: 1, pano: 1 }, YAZAN_ = { bol: 1, cevapla: 1, cevaplaToplu: 1, geriAl: 1, ekle: 1, onaylaToplu: 1, apiKapat: 1, karar: 1, paraSec: 1, haftaOnayla: 1, haftaGeriAl: 1, acilisYaz: 1 };
-  var UZUN_ = { cevaplaToplu: 150000, onaylaToplu: 120000, bol: 60000, sorular: 60000, durum: 60000, paraPlanlar: 60000, paraSec: 90000, haftaOnay: 60000, haftaOnayla: 90000, pano: 60000 };
+  var OKUMA_ = { sorular: 1, durum: 1, ping: 1, paraPlanlar: 1, haftaOnay: 1, acilisBilgi: 1, pano: 1, kurumOnay: 1 }, YAZAN_ = { bol: 1, cevapla: 1, cevaplaToplu: 1, geriAl: 1, ekle: 1, onaylaToplu: 1, apiKapat: 1, karar: 1, paraSec: 1, haftaOnayla: 1, haftaGeriAl: 1, acilisYaz: 1 };
+  var UZUN_ = { cevaplaToplu: 150000, onaylaToplu: 120000, bol: 60000, sorular: 60000, durum: 60000, paraPlanlar: 60000, paraSec: 90000, haftaOnay: 60000, haftaOnayla: 90000, pano: 90000 };
   var PIN_DISI_ = { gizliAc: 1, ping: 1, pinKur: 1 }, MESGUL_BEKLE_ = [3000, 6000, 10000, 15000];   // 2.17: şifre bu eylemlerde isteğe eklenmez; meşgulde bekleme sırası
   function bekle(ms) { return new Promise(function (coz) { setTimeout(coz, ms); }); }
   async function api(eylem, d) {
-    var gecerli = S.g && S.g.e > Date.now() && !(S.cfg && S.cfg.okur) ? S.g : null, nonce = null, r, j = null, t0 = performance.now(), deneme_say = OKUMA_[eylem] ? 2 : 1, sure = UZUN_[eylem] || 45000, mesgul = 0;
+    var gecerli = S.cfg && S.cfg.okur ? (S.kurumG && S.kurumG.e > Date.now() ? S.kurumG : null) : (S.g && S.g.e > Date.now() ? S.g : null),   // 2.21: kurumda izin telefon onayından
+       nonce = null, r, j = null, t0 = performance.now(), deneme_say = OKUMA_[eylem] ? 2 : 1, sure = UZUN_[eylem] || 45000, mesgul = 0;
     if (YAZAN_[eylem]) { S.gec = {}; S.yazimNo = (S.yazimNo || 0) + 1; }
-    var pinIci = !!S.pin && !gecerli && !PIN_DISI_[eylem], govdeD = pinIci ? Object.assign({}, d || {}, { _pin: S.pin }) : Object.assign({}, d || {});   // 2.17: izin dolmuşsa şifre isteğin içinde (sunucu 3.50 aynı yanıtla izni yeniler)
+    var pinIci = !!S.pin && !gecerli && !PIN_DISI_[eylem] && !(S.cfg && S.cfg.okur), govdeD = pinIci ? Object.assign({}, d || {}, { _pin: S.pin }) : Object.assign({}, d || {});   // 2.17: izin dolmuşsa şifre isteğin içinde (sunucu 3.50 aynı yanıtla izni yeniler)
     if (S.olcBekleyen) { govdeD._olc = S.olcBekleyen; S.olcBekleyen = null; }                  // 2.18: önceki isteğin telefondaki süresi (sunucu 3.51 kaydeder; yalnız süre)
     for (var deneme = 0; deneme < deneme_say; deneme++) {
       var govde = await MC.imzala(S.cfg.token, eylem, govdeD, gecerli), ac = new AbortController(), zt = setTimeout(function () { ac.abort(); }, sure);
@@ -1076,16 +1077,15 @@
     return PANO;
   }
   function kurumMu() { return !!(S.cfg && S.cfg.okur); }
-  function panoEkrani(ad) { return ad === 'bugun' || ad === 'nereye'; }
+  function panoEkrani(ad) { return !!ad && !!window.MizanPano && pano().raporVar(ad); }   // 2.21: Bugün, Nereye ve bütün rapor ekranları
   function genisMi() { return !!(window.matchMedia && window.matchMedia('(min-width:1100px)').matches); }
 
-  var EKRANLAR = { soru: function () { return sorularEkrani(); }, oneri: function () { return onerilerEkrani(); }, islem: islemlerEkrani,   // 2.10: Yapıştır kalktı (yeni defterde karşılığı yok)
-    bugun: function () { return pano().ekran('bugun'); }, nereye: function () { return pano().ekran('nereye'); } };                   // 2.20
-  function yenile() { S.altEkran = null; if (kurumMu() && !panoEkrani(S.ekran)) S.ekran = 'bugun'; return (EKRANLAR[S.ekran] || EKRANLAR.soru)(); }
+  var EKRANLAR = { soru: function () { return sorularEkrani(); }, oneri: function () { return onerilerEkrani(); }, islem: islemlerEkrani };   // 2.10: Yapıştır kalktı (yeni defterde karşılığı yok)
+  function yenile() { S.altEkran = null; if (kurumMu() && !panoEkrani(S.ekran)) S.ekran = 'bugun'; if (panoEkrani(S.ekran)) return pano().ekran(S.ekran); return (EKRANLAR[S.ekran] || EKRANLAR.soru)(); }   // 2.21: rapor ekranları pano.js'ten
   /** 2.20: telefonda Nereye ayrı düğme değildir (Pano'nun içinde): Pano düğmesi yanar. Pano ekranında kabuk genişler. */
   function navIsaret() {
     var ad = S.ekran;
-    document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.ad === ad); b.classList.toggle('on-d', ad === 'nereye' && b.dataset.ad === 'bugun'); });
+    document.querySelectorAll('.nav button').forEach(function (b) { b.classList.toggle('on', b.dataset.ad === ad); b.classList.toggle('on-d', ad !== 'bugun' && panoEkrani(ad) && b.dataset.ad === 'bugun'); });   // 2.21: telefonda bütün raporlar Pano düğmesinde
     app.classList.toggle('pn-mod', panoEkrani(ad));
   }
   function git(ad) {
@@ -1109,12 +1109,47 @@
       setTimeout(ondenIste, 2500);                                                               // 2.18: Öneriler ve haftalık onay önden (sayfa geçişi beklemez)
     }
     function dugme(x) {
-      return h('button', { 'data-ad': x[0], class: S.ekran === x[0] ? 'on' : '', onclick: function () { git(x[0]); } }, h('span', { class: 'ikk' }, ic(x[0], 24), h('span', { class: 'rozet', style: { display: 'none' } })),
+      var rapor = x[0] !== 'bugun' && panoEkrani(x[0]);                                         // 2.21: rapor düğmeleri yalnız bilgisayarın yan menüsünde (telefonda Raporlar menüsü)
+      return h('button', { 'data-ad': x[0], class: (S.ekran === x[0] ? 'on' : '') + (rapor ? ' nav-r' : ''), onclick: function () { git(x[0]); } }, h('span', { class: 'ikk' }, IC[x[0]] ? ic(x[0], 24) : null, h('span', { class: 'rozet', style: { display: 'none' } })),
         h('span', { class: 'nav-ad' }, x[1]), x[2] ? h('span', { class: 'nav-ad-d' }, x[2]) : null);
     }
-    app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav' + (kurum ? ' nav-kurum' : '') }, h('div', { class: 'nav-grup' }, 'Pano'), dugme(['bugun', 'Bugün', 'Pano']), dugme(['nereye', 'Nereye']),
+    var gruplar = pano().ekranlar().map(function (g) { return [h('div', { class: 'nav-grup' }, g[0])].concat(g[1].map(function (x) { return dugme(x[0] === 'bugun' ? ['bugun', x[1], 'Pano'] : x); })); });
+    app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav' + (kurum ? ' nav-kurum' : ''), 'aria-label': 'Menü' }, gruplar,
       kurum ? null : [h('div', { class: 'nav-grup' }, 'İşler'), dugme(['soru', 'Sorular']), dugme(['oneri', 'Öneriler']), dugme(['islem', 'İşlemler'])]));
     navIsaret(); yenile();
+    if (!kurum) kurumIstekBak();                                                                 // 2.21: iş bilgisayarı maaşlı görünüm istedi mi
+  }
+  // ---------------------------------------------------------------- 2.21 (K-463): iş bilgisayarının maaşlı görünüm isteği telefonda onaylanır
+  // İş bilgisayarı ister, kod gösterir; telefonda aynı kod çıkar, Face ID (yoksa şifre) ile onaylanır. İzin 15 dk; "Şimdi kapat" hemen bitirir.
+  var KI = { zam: null, son: null };
+  function kurumIstekBak() {
+    if (kurumMu() || !S.cfg || S.kilitli || document.hidden) return;
+    if (KI.zam) { clearTimeout(KI.zam); KI.zam = null; }
+    api('kurumOnay', { is: 'durum' }).then(kurumIstekCiz, function () { /* sunucu eskiyse ya da ağ yoksa sessiz */ }).then(function () {
+      if (KI.zam) clearTimeout(KI.zam);
+      KI.zam = setTimeout(kurumIstekBak, KI.son && KI.son.istek ? 8000 : 30000);
+    });
+  }
+  async function kurumIzinAl(yeniden) {
+    if (S.faceId) { try { await FID.ac(); return true; } catch (e) { toast('Face ID doğrulanmadı'); return false; } }
+    if (!yeniden && S.g && S.g.e > Date.now()) return true;
+    var pin = await pinSor('Şifreni gir', 'İş bilgisayarında maaşlı görünüm 15 dakika açılır'); if (!pin) return false;
+    try { await gizliAcPinle(pin); return true; } catch (e) { toast(hataMetni(e)); return false; }
+  }
+  async function kurumIzinIs(is, id) {
+    if (!await kurumIzinAl(is === 'onayla')) return;                                           // onayda her seferinde Face ID ya da şifre
+    try { var d = await api('kurumOnay', { is: is, id: id }); kurumIstekCiz(d); toast(is === 'onayla' ? 'İş bilgisayarına 15 dakika izin verildi' : is === 'reddet' ? 'İstek reddedildi' : 'İş bilgisayarında maaş kapatıldı'); }
+    catch (e) { toast(e.kod === 'istek_yok' ? 'İstek artık geçerli değil' : hataMetni(e)); kurumIstekBak(); }
+  }
+  function kurumIstekCiz(d) {
+    KI.son = d || null; var el = document.getElementById('kurum-istek');
+    if (!d || (!d.istek && !d.acik) || S.kilitli) { if (el) el.remove(); return; }
+    var yeni = d.istek
+      ? h('div', { id: 'kurum-istek', class: 'ki', role: 'alertdialog', 'aria-label': 'İş bilgisayarı maaşlı görünüm istiyor' },
+        h('div', { class: 'ki-m' }, h('b', null, 'İş bilgisayarı maaşlı görünüm istiyor'), h('span', null, 'Ekranda ', h('b', { class: 'ki-kod' }, String(d.istek.kod)), ' yazıyorsa onayla. 15 dakika açık kalır; o bilgisayara hiçbir şey yazılmaz.')),
+        h('div', { class: 'ki-b' }, h('button', { class: 'btn', onclick: function () { kurumIzinIs('onayla', d.istek.id); } }, S.faceId ? 'Face ID ile onayla' : 'Şifreyle onayla'), h('button', { class: 'btn g', onclick: function () { kurumIzinIs('reddet', d.istek.id); } }, 'Reddet')))
+      : h('div', { id: 'kurum-istek', class: 'ki ki-acik', role: 'status' }, h('span', { class: 'ki-m' }, 'İş bilgisayarında maaş açık · ' + Math.max(1, Math.round(d.acik.kalan / 60)) + ' dk'), h('button', { class: 'btn g', onclick: function () { kurumIzinIs('kapat'); } }, 'Şimdi kapat'));
+    if (el) el.replaceWith(yeni); else document.body.appendChild(yeni);
   }
   /** 2.20: kurum bilgisayarı için yalnız okuyan anahtar (yalnız Pano; maaşı ele veren rakam gelmez; cihazda kopya yok). Kurma ve silme şifre izni ister; anahtar bir kez gösterilir. */
   function okurSayfasi() {
@@ -1173,7 +1208,7 @@
   }
   /** 2.20: kurum kipi kilidi: bellekteki adres, anahtar ve Pano verisi bırakılır; açmak için bu bilgisayarın şifresi. Yanlış şifrede artan bekleme. */
   function kurumKilit(hataMsg) {
-    S.kilitli = true; S.cfg = null; if (PANO) PANO.temizle();
+    S.kilitli = true; S.cfg = null; S.kurumG = null; if (PANO) PANO.temizle();
     document.querySelectorAll('.pn-ort, .pn-ip, .ort').forEach(function (e) { e.remove(); }); document.body.classList.remove('pn-cek-acik');
     var sf = h('input', { class: 'alan', type: 'password', placeholder: 'Şifre', autocomplete: 'current-password' }), hata = h('div', { class: 'hata' }, hataMsg || ''), dugme = h('button', { class: 'btn blok' }, 'Aç');
     async function ac() {
@@ -1210,7 +1245,7 @@
     finally { S.fidSuruyor = false; }
   }
   function kilitEkrani(hata) {
-    S.kilitli = true;
+    S.kilitli = true; kurumIstekCiz(null);
     app.replaceChildren(h('div', { class: 'giris kilit' }, h('img', { class: 'logo', src: 'icon.svg', alt: '' }), h('h1', null, 'MizanSK'), ic('yuz', 64),
       h('div', { class: 'muted', style: { textAlign: 'center', margin: '10px 0 18px' } }, 'Face ID ile açılır. Şifre ekranı yok; Face ID tanımazsa iOS kendi cihaz kodunu ister.'),
       hata ? h('div', { class: 'hata' }, hata) : null,
@@ -1298,6 +1333,7 @@
     if (document.hidden) { S.gizlendi = Date.now(); return; }
     if (S.cfg && !S.kilitli && S.gizlendi && Date.now() - S.gizlendi > 300000) { if (kurumMu()) kurumKilit(); else if (S.faceId) { kilitEkrani(); faceAc(true); } else { S.g = null; } }   // 2.20: kurum kipi de kilitlenir   // 2.11: 30 sn yerine 5 dk; dönüşte Face ID kendiliğinden denenir
     S.gizlendi = 0;
+    if (S.cfg && !S.kilitli && !kurumMu()) kurumIstekBak();                                      // 2.21: telefon açılınca iş bilgisayarının isteği
   });
 
   // ---------------------------------------------------------------- başlangıç
