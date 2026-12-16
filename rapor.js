@@ -1,0 +1,291 @@
+/* Mizan Cep — rapor hesapları (2.21, sunucu 3.79, K-463). SAF: DOM ve ağ yok; Node'da da çalışır (e-tablo formülleriyle birebir sınama).
+ * Girdi sunucunun rapor takımıdır (`r` / `ra`): bu yılın satırları (sb sütunlarıyla), değer tabloları (t), varlık satırları (vr), özet (oz), Bütçe27 (b27);
+ * önceki yıllar ayrı parçadır (`y` / `ya`). Hesaplar e-tablo formüllerinin aynısıdır (KademeD, KademeY, MasrafD, EtiketD …): yeni hesap yok, yalnız toplama.
+ * Gider satırları eksidir; bütçe satırları artı gelir (rapor veri sayfası gibi). */
+(function (kok) {
+  var KADEME = ['1 Gelir', '2 Arınma', '3 Vecibe', '4 Masraf', '5 Hasene', '6 Mali', '7 Mülk'];
+  var KADEME_AD = ['Gelir', 'Arınma', 'Vecibe', 'Masraf', 'Hasene', 'Mali', 'Mülk'];
+
+  function sayi(v) { return typeof v === 'number' && isFinite(v); }
+  function n(v) { return sayi(v) ? v : 0; }
+  function ix(sb) { var o = {}; (sb || []).forEach(function (k, i) { o[k] = i; }); return o; }
+  function sade(s) { return String(s == null ? '' : s).replace(/^[0-9]+\./, ''); }
+  function kno(k) { var m = /^(\d)\s/.exec(String(k || '')); return m ? Number(m[1]) : 0; }
+  function tr(a, b) { return String(a).localeCompare(String(b), 'tr'); }
+  function topla(L, f) { var s = 0; for (var i = 0; i < L.length; i++) s += f(L[i]); return s; }
+  function tekil(L) { var o = {}, r = []; L.forEach(function (x) { if (x !== '' && x != null && !o[x]) { o[x] = 1; r.push(x); } }); return r; }
+
+  /** Takımı hazırlar: sütun indeksi, yıl, ay (Ayar!B2 = son güncellemenin ayı), bu yıl ve geçen yıl satırları. Y: önceki yıllar takımı (yoksa null). */
+  function hazirla(R, Yt) {
+    var I = ix(R.sb), bug = sayi(R.bugun) ? new Date(Math.round((R.bugun - 25569) * 86400000)) : new Date();
+    var yil = Number(R.y) || bug.getUTCFullYear(), a = sayi(R.bugun) ? bug.getUTCMonth() + 1 : 12;
+    var Y = Yt && Yt.r ? Yt.r : [], once = String(yil - 1);
+    return { R: R, I: I, yil: yil, a: a, bu: R.bu || [], once: Y.filter(function (r) { return String(r[I['Dönem']]).slice(0, 4) === once; }), eski: Y, yVar: !!(Yt && Yt.r) };
+  }
+  function ay(H, r) { return Number(String(r[H.I['Dönem']]).slice(4, 6)) || 0; }
+  function yilOf(H, r) { return String(r[H.I['Dönem']]).slice(0, 4); }
+
+  // ---------------------------------------------------------------- Kademe (Genel › Kademe)
+  /** -> satırlar {kod, no, ad, ger, pln, ys, bt, gy, u, fk, go} (kod: 1..7 kademe, 'K' Kalan, 'H' Hesaplarda kalan) */
+  function kademe(H) {
+    var I = H.I, D = I['Durum'], K = I['Kademe'], T = I['Tutar'];
+    var s = KADEME.map(function (k) {
+      var ger = 0, pln = 0, bt = 0, gy = 0;
+      H.bu.forEach(function (r) { if (r[K] !== k) return; var d = r[D]; if (d === 'gerçekleşen') ger += n(r[T]); else if (d === 'plan' || d === 'dönemi gelmemiş') pln += n(r[T]); else if (d === 'bütçe') bt += n(r[T]); });
+      H.once.forEach(function (r) { if (r[K] === k && r[D] === 'gerçekleşen') gy += n(r[T]); });
+      return { ger: ger, pln: pln, ys: ger + pln, bt: bt, gy: gy };
+    });
+    var top = function (L) { var o = { ger: 0, pln: 0, ys: 0, bt: 0, gy: 0 }; L.forEach(function (x) { Object.keys(o).forEach(function (c) { o[c] += x[c]; }); }); return o; };
+    var gel = s[0].ys, out = [];
+    s.forEach(function (x, i) { x.kod = i + 1; x.ad = KADEME_AD[i]; out.push(x); if (i === 4) { var k = top(s.slice(0, 5)); k.kod = 'K'; k.ad = 'Kalan'; out.push(k); } });
+    var h = top(s); h.kod = 'H'; h.ad = 'Hesaplarda kalan'; out.push(h);
+    out.forEach(function (x) {
+      x.u = typeof x.kod === 'number' && x.bt > 0 ? Math.abs(x.ys) / x.bt : null;
+      x.fk = x.gy === 0 || x.ys * x.gy <= 0 || Math.abs(x.ys / x.gy - 1) > 5 ? null : (x.ys - x.gy) / Math.abs(x.gy);
+      x.go = gel ? Math.abs(x.ys) / Math.abs(gel) : null;
+    });
+    return out;
+  }
+
+  // ---------------------------------------------------------------- Ay ay (KademeD, MasrafD)
+  /** Satır kümesinin ay ay değeri (j ≤ a gerçekleşen, sonrası plan + dönemi gelmemiş) ve parçaları. isaret: -1 gideri artı gösterir. */
+  function ayDizi(H, L, isaret) {
+    var I = H.I, D = I['Durum'], T = I['Tutar'], Tr = I['Tür'], o = { ger: 0, O: 0, KK: 0, T: 0, V: 0, pln: 0, bt: 0, m: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, sg = isaret || 1;
+    L.forEach(function (r) {
+      var d = r[D], v = n(r[T]) * sg, j = ay(H, r);
+      if (d === 'gerçekleşen') { o.ger += v; var t = r[Tr]; if (t === 'Ö') o.O += v; else if (t === 'KK') o.KK += v; else if (t === 'T') o.T += v; else if (t === 'V') o.V += v; if (j >= 1 && j <= H.a) o.m[j - 1] += v; }
+      else if (d === 'plan' || d === 'dönemi gelmemiş') { o.pln += v; if (j > H.a && j <= 12) o.m[j - 1] += v; }
+      else if (d === 'bütçe') o.bt += n(r[T]);
+    });
+    o.ort = H.a > 1 ? (o.ger - o.m[H.a - 1]) / (H.a - 1) : o.ger;
+    o.u = o.bt > 0 ? Math.abs(o.ger + o.pln) / o.bt : null;
+    return o;
+  }
+  /** KademeD: kademe ve (iki ve fazla sınıfı olanda) sınıf satırları; Kalan ve Hesaplarda kalan. */
+  function kademeAy(H) {
+    var I = H.I, K = I['Kademe'], S = I['Sınıf'], out = [], kal = [], hep = [];
+    KADEME.forEach(function (k, i) {
+      var L = H.bu.filter(function (r) { return r[K] === k; }), sn = tekil(L.map(function (r) { return r[S]; })).sort(tr);
+      out.push(Object.assign({ tip: 'kademe', kod: i + 1, ad: KADEME_AD[i] }, ayDizi(H, L)));
+      if (sn.length > 1) sn.forEach(function (s) { out.push(Object.assign({ tip: 'sinif', kod: i + 1, ad: sade(s), sinif: s }, ayDizi(H, L.filter(function (r) { return r[S] === s; })))); });
+      if (i < 5) kal = kal.concat(L); hep = hep.concat(L);
+      if (i === 4) out.push(Object.assign({ tip: 'top', kod: 'K', ad: 'Kalan' }, ayDizi(H, kal)));
+    });
+    out.push(Object.assign({ tip: 'top', kod: 'H', ad: 'Hesaplarda kalan' }, ayDizi(H, hep)));
+    out.forEach(function (x) { if (x.tip === 'top') x.u = null; });
+    return out;
+  }
+  /** Masraf kademesinin carileri bütçesi büyükten küçüğe, sonra harcaması büyükten. */
+  function cariSirala(H, L, cariler) {
+    var I = H.I, C = I['Cari'], D = I['Durum'], T = I['Tutar'], bt = {}, ger = {};
+    L.forEach(function (r) { var c = r[C]; if (r[D] === 'bütçe') bt[c] = (bt[c] || 0) + n(r[T]); else if (r[D] === 'gerçekleşen') ger[c] = (ger[c] || 0) + n(r[T]); });
+    return cariler.slice().sort(function (a, b) { return (bt[b] || 0) - (bt[a] || 0) || (ger[a] || 0) - (ger[b] || 0); });
+  }
+  /** MasrafD: Masraf kademesi sınıf → cari (gider artı); Toplam. kad: kademe adı (varsayılan "4 Masraf"). */
+  function masrafAy(H, kad) {
+    var I = H.I, K = I['Kademe'], S = I['Sınıf'], C = I['Cari'], k = kad || '4 Masraf', L = H.bu.filter(function (r) { return r[K] === k; }), out = [];
+    var sn = tekil(L.map(function (r) { return r[S]; })).sort(tr);
+    var cariBlok = function (LL, s) { cariSirala(H, LL, tekil(LL.map(function (r) { return r[C]; }))).forEach(function (c) { out.push(Object.assign({ tip: 'cari', ad: c, cari: c, sinif: s }, ayDizi(H, LL.filter(function (r) { return r[C] === c; }), -1))); }); };
+    if (sn.length > 1) sn.forEach(function (s) { var LL = L.filter(function (r) { return r[S] === s; }); out.push(Object.assign({ tip: 'sinif', ad: sade(s), sinif: s }, ayDizi(H, LL, -1))); cariBlok(LL, s); });
+    else cariBlok(L, sn[0] || '');
+    out.push(Object.assign({ tip: 'top', ad: 'Toplam' }, ayDizi(H, L, -1)));
+    out.forEach(function (x) { x.bt = x.bt; });
+    return out;
+  }
+  /** EtiketD: etiketlerinin en az yarısı (tutarca) dolu masraf carileri; carinin en büyük yedi Etiket-1'i, kalanı "diğer". Gider artı; geçen yılın aynı ayları. */
+  function etiketAy(H) {
+    var I = H.I, K = I['Kademe'], C = I['Cari'], E = I['Etiket-1'], D = I['Durum'], T = I['Tutar'], S = I['Sınıf'];
+    var L = H.bu.filter(function (r) { return r[K] === '4 Masraf' && r[D] === 'gerçekleşen'; }), O = H.once.filter(function (r) { return r[K] === '4 Masraf' && r[D] === 'gerçekleşen' && ay(H, r) <= H.a; });
+    var cu = tekil(L.filter(function (r) { return r[E] !== ''; }).map(function (r) { return r[C]; })).filter(function (c) {
+      var t = topla(L, function (r) { return r[C] === c ? n(r[T]) : 0; }), e = topla(L, function (r) { return r[C] === c && r[E] !== '' ? n(r[T]) : 0; });
+      return t !== 0 && e / t >= 0.5;
+    });
+    var bt = {}; H.bu.forEach(function (r) { if (r[K] === '4 Masraf' && r[D] === 'bütçe') bt[r[C]] = (bt[r[C]] || 0) + n(r[T]); });
+    var sinifOf = function (c) { var r = H.bu.filter(function (x) { return x[K] === '4 Masraf' && x[C] === c; })[0]; return r ? r[S] : ''; };
+    cu.sort(function (a, b) { return tr(sinifOf(a), sinifOf(b)) || (bt[b] || 0) - (bt[a] || 0) || topla(L, function (r) { return r[C] === a ? n(r[T]) : 0; }) - topla(L, function (r) { return r[C] === b ? n(r[T]) : 0; }); });
+    var blok = function (LL, OO) { var d = ayDizi(H, LL, -1); d.gy = -topla(OO, function (r) { return n(r[T]); }); d.fk = d.gy === 0 || d.ger === 0 || Math.abs(d.ger / d.gy - 1) > 5 ? null : d.ger / d.gy - 1; return d; };
+    var out = [], tum = [], tumO = [];
+    cu.forEach(function (c) {
+      var LL = L.filter(function (r) { return r[C] === c; }), OO = O.filter(function (r) { return r[C] === c; }); tum = tum.concat(LL); tumO = tumO.concat(OO);
+      out.push(Object.assign({ tip: 'cari', ad: c, cari: c }, blok(LL, OO)));
+      var es = tekil(LL.filter(function (r) { return r[E] !== ''; }).map(function (r) { return r[E]; }));
+      es.sort(function (a, b) { return topla(LL, function (r) { return r[E] === a ? n(r[T]) : 0; }) - topla(LL, function (r) { return r[E] === b ? n(r[T]) : 0; }); });
+      var yedi = es.slice(0, 7), kalan = 0;
+      yedi.forEach(function (e) { out.push(Object.assign({ tip: 'etiket', ad: e, cari: c, etiket: e }, blok(LL.filter(function (r) { return r[E] === e; }), OO.filter(function (r) { return r[E] === e; })))); });
+      var dg = blok(LL.filter(function (r) { return yedi.indexOf(r[E]) < 0; }), OO.filter(function (r) { return yedi.indexOf(r[E]) < 0; }));
+      if (Math.round(Math.abs(dg.ger) + Math.abs(dg.gy) + dg.m.reduce(function (s, v) { return s + Math.abs(v); }, 0)) !== 0 || kalan) out.push(Object.assign({ tip: 'etiket', ad: 'diğer', cari: c, diger: true }, dg));
+    });
+    if (cu.length) out.unshift(Object.assign({ tip: 'top', ad: 'Etiketli cariler' }, blok(tum, tumO)));
+    return out;
+  }
+  /** Ötekiler: masraf kademesi dışı giderler (değer tablosu `öteki`), Grup → Kalem, ay ay (gider artı). */
+  function oteki(H) {
+    var T = H.R.t && H.R.t['öteki']; if (!T) return [];
+    var b = ix(T.b), yil = function (r) { return Number(String(r[b['Dönem']]).slice(0, 4)) || Number(r[b['Yıl']]); }, ayOf = function (r) { return Number(String(r[b['Dönem']]).slice(4, 6)); };
+    var L = T.r.filter(function (r) { return yil(r) === H.yil; }), O = T.r.filter(function (r) { return yil(r) === H.yil - 1 && ayOf(r) <= H.a; });
+    var dz = function (LL, OO) {
+      var m = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], t = 0; LL.forEach(function (r) { var j = ayOf(r), v = -n(r[b['Tutar']]); t += v; if (j >= 1 && j <= 12) m[j - 1] += v; });
+      var gy = -topla(OO, function (r) { return n(r[b['Tutar']]); });
+      return { ger: t, gy: gy, m: m, ort: H.a > 1 ? (t - m[H.a - 1]) / (H.a - 1) : t, fk: gy === 0 || t === 0 || Math.abs(t / gy - 1) > 5 ? null : t / gy - 1 };
+    };
+    var sec = function (LL, k, v) { return LL.filter(function (r) { return r[b[k]] === v; }); }, out = [], ms = masrafAy(H).filter(function (x) { return x.tip === 'top'; })[0];
+    var ky = kademeYil(H).filter(function (x) { return x.kod === 4 && x.tip === 'kademe'; })[0];
+    var gruplar = tekil(L.concat(O).map(function (r) { return r[b['Grup']]; })).map(function (g) { return { g: g, d: dz(sec(L, 'Grup', g), sec(O, 'Grup', g)) }; });
+    gruplar.sort(function (x, y) { return y.d.ger - x.d.ger || y.d.gy - x.d.gy; });
+    if (ms) out.push(Object.assign({ tip: 'kademe', ad: 'Masraf' }, { ger: ms.ger, gy: ky ? -ky.fp : 0, m: ms.m, ort: ms.ort }, { fk: ky && ky.fp ? ms.ger / -ky.fp - 1 : null }));
+    gruplar.forEach(function (G) {
+      var LG = sec(L, 'Grup', G.g), OG = sec(O, 'Grup', G.g); out.push(Object.assign({ tip: 'sinif', ad: G.g }, G.d));
+      tekil(LG.concat(OG).map(function (r) { return r[b['Kalem']]; })).map(function (k) { return { k: k, d: dz(sec(LG, 'Kalem', k), sec(OG, 'Kalem', k)) }; })
+        .sort(function (x, y) { return y.d.ger - x.d.ger || y.d.gy - x.d.gy; }).forEach(function (K) { out.push(Object.assign({ tip: 'cari', ad: K.k }, K.d)); });
+    });
+    if (L.length || O.length) {
+      var top = Object.assign({ tip: 'top', ad: 'Öteki toplam' }, dz(L, O)); out.push(top);
+      if (ms) { var hep = { tip: 'top', ad: 'Masraf ve öteki', ger: top.ger + ms.ger, gy: top.gy + (ky ? -ky.fp : 0), m: top.m.map(function (v, j) { return v + ms.m[j]; }) }; hep.ort = H.a > 1 ? (hep.ger - hep.m[H.a - 1]) / (H.a - 1) : hep.ger; hep.fk = hep.gy ? hep.ger / hep.gy - 1 : null; out.push(hep); }
+      var pay = out[out.length - 1].ger; out.forEach(function (x) { x.pay = pay ? x.ger / pay : null; });
+    }
+    return out;
+  }
+  /** Masraf ay ay, sınıflara göre (grafik): [{ay, s:[sınıf değerleri], top, bt}] — j ≤ a gerçekleşen, sonrası plan. */
+  function masrafAylar(H) {
+    var I = H.I, K = I['Kademe'], S = I['Sınıf'], L = H.bu.filter(function (r) { return r[K] === '4 Masraf'; }), sn = tekil(L.map(function (r) { return r[S]; })).sort(tr);
+    var bt = topla(L, function (r) { return r[I['Durum']] === 'bütçe' ? n(r[I['Tutar']]) : 0; });
+    var d = sn.map(function (s) { return ayDizi(H, L.filter(function (r) { return r[S] === s; }), -1); });
+    var gy = ayDizi(H, H.once.filter(function (r) { return r[K] === '4 Masraf'; }).map(function (r) { return r; }), -1);
+    var out = []; for (var j = 1; j <= 12; j++) out.push({ ay: j, s: d.map(function (x) { return x.m[j - 1]; }), top: topla(d, function (x) { return x.m[j - 1]; }), gy: gy.m[j - 1] });
+    return { siniflar: sn.map(sade), aylar: out, pay: bt / 12, bt: bt };
+  }
+
+  // ---------------------------------------------------------------- Yıllar (KademeY, MasrafY)
+  /** KademeY: kademe ve sınıf; bu yıl şimdiye dek (ay ≤ a) ↔ geçen yılın aynı dönemi; yıl sonu (gerçekleşen + plan) ↔ geçen yıl. */
+  function kademeYil(H) {
+    var I = H.I, K = I['Kademe'], S = I['Sınıf'], D = I['Durum'], T = I['Tutar'], out = [], kal = [[], []], hep = [[], []];
+    var hes = function (L, O) {
+      var ec = topla(L, function (r) { return r[D] === 'gerçekleşen' && ay(H, r) <= H.a ? n(r[T]) : 0; }), fp = topla(O, function (r) { return r[D] === 'gerçekleşen' && ay(H, r) <= H.a ? n(r[T]) : 0; });
+      var ys = topla(L, function (r) { return r[D] === 'gerçekleşen' || r[D] === 'plan' || r[D] === 'dönemi gelmemiş' ? n(r[T]) : 0; }), gy = topla(O, function (r) { return r[D] === 'gerçekleşen' ? n(r[T]) : 0; });
+      var fk = function (p, q) { return q === 0 || p * q <= 0 || Math.abs(p / q - 1) > 5 ? null : (p - q) / Math.abs(q); };
+      return { ec: ec, fp: fp, d1: ec - fp, f1: fk(ec, fp), ys: ys, gy: gy, d2: ys - gy, f2: fk(ys, gy) };
+    };
+    KADEME.forEach(function (k, i) {
+      var L = H.bu.filter(function (r) { return r[K] === k; }), O = H.once.filter(function (r) { return r[K] === k; });
+      out.push(Object.assign({ tip: 'kademe', kod: i + 1, ad: KADEME_AD[i] }, hes(L, O)));
+      var sn = tekil(L.map(function (r) { return r[S]; }).concat(O.map(function (r) { return r[S]; }))).sort(tr);
+      if (sn.length > 1) sn.forEach(function (s) { out.push(Object.assign({ tip: 'sinif', kod: i + 1, ad: sade(s) }, hes(L.filter(function (r) { return r[S] === s; }), O.filter(function (r) { return r[S] === s; })))); });
+      if (i < 5) { kal[0] = kal[0].concat(L); kal[1] = kal[1].concat(O); } hep[0] = hep[0].concat(L); hep[1] = hep[1].concat(O);
+      if (i === 4) out.push(Object.assign({ tip: 'top', kod: 'K', ad: 'Kalan' }, hes(kal[0], kal[1])));
+    });
+    out.push(Object.assign({ tip: 'top', kod: 'H', ad: 'Hesaplarda kalan' }, hes(hep[0], hep[1])));
+    return out;
+  }
+  /** Yıl yıl kademe toplamları (gerçekleşen; bu yıl şimdiye dek). birim: 'tl' | 'usd'. -> {yillar: [..eski→yeni], k: {kademe no: [değer]}} */
+  function yillar(H, birim) {
+    var I = H.I, K = I['Kademe'], D = I['Durum'], T = birim === 'usd' ? I['USD'] : I['Tutar'], ys = {}, o = {};
+    var ekle = function (r) { if (r[D] !== 'gerçekleşen') return; var k = kno(r[K]); if (!k) return; var y = yilOf(H, r); ys[y] = 1; o[y] = o[y] || [0, 0, 0, 0, 0, 0, 0, 0]; o[y][k] += n(r[T]); };
+    H.eski.forEach(ekle); H.bu.forEach(ekle);
+    var L = Object.keys(ys).filter(function (y) { return /^\d{4}$/.test(y); }).sort();
+    return { yillar: L, d: L.map(function (y) { return o[y]; }) };
+  }
+  /** MasrafY: Masraf carileri yıl yıl (gider artı, gerçekleşen; bu yıl şimdiye dek ve yıl sonu). son: kaç yıl. */
+  function masrafYil(H, son) {
+    var I = H.I, K = I['Kademe'], C = I['Cari'], S = I['Sınıf'], D = I['Durum'], T = I['Tutar'], y0 = H.yil - (son || 6) + 1, yl = [];
+    for (var y = H.yil; y >= y0; y--) yl.push(String(y));
+    var o = {}, sn = {}, ys = {};
+    var ekle = function (r, buYil) {
+      if (r[K] !== '4 Masraf') return; var c = r[C], y = yilOf(H, r), d = r[D];
+      if (d === 'gerçekleşen' && yl.indexOf(y) >= 0) { o[c] = o[c] || {}; o[c][y] = (o[c][y] || 0) - n(r[T]); sn[c] = sn[c] || r[S]; }
+      if (buYil && (d === 'gerçekleşen' || d === 'plan' || d === 'dönemi gelmemiş')) { ys[c] = (ys[c] || 0) - n(r[T]); sn[c] = sn[c] || r[S]; }
+    };
+    H.eski.forEach(function (r) { ekle(r, false); }); H.bu.forEach(function (r) { ekle(r, true); });
+    var cari = cariSirala(H, H.bu.filter(function (r) { return r[K] === '4 Masraf'; }), Object.keys(sn));
+    var out = [], sinifler = tekil(cari.map(function (c) { return sn[c]; })).sort(tr);
+    var satir = function (ad, cl, tip) { var v = yl.map(function (y) { return topla(cl, function (c) { return (o[c] || {})[y] || 0; }); }); return { tip: tip, ad: ad, cari: tip === 'cari' ? cl[0] : null, v: v, ys: topla(cl, function (c) { return ys[c] || 0; }) }; };
+    sinifler.forEach(function (s) { var cl = cari.filter(function (c) { return sn[c] === s; }); out.push(satir(sade(s), cl, 'sinif')); cl.forEach(function (c) { out.push(satir(c, [c], 'cari')); }); });
+    out.push(satir('Toplam', cari, 'top'));
+    return { yillar: yl, satirlar: out };
+  }
+
+  // ---------------------------------------------------------------- Cari
+  /** Bütün cariler (bu yıl ve önceki yıllar), kademe ve sınıfıyla; bu yıl harcanan ve bütçe. */
+  function cariler(H) {
+    var I = H.I, K = I['Kademe'], C = I['Cari'], S = I['Sınıf'], D = I['Durum'], T = I['Tutar'], o = {};
+    var ekle = function (r, bu) {
+      var c = r[C]; if (!c) return; var x = o[c] || (o[c] = { ad: c, kademe: r[K], sinif: r[S], ger: 0, bt: 0, son: 0, adet: 0 });
+      if (bu) { if (r[D] === 'gerçekleşen') x.ger += n(r[T]); else if (r[D] === 'bütçe') x.bt += n(r[T]); x.kademe = r[K]; x.sinif = r[S]; }
+      if (r[D] === 'gerçekleşen') { x.adet++; var t = n(r[I['Tarih']]); if (t > x.son) x.son = t; }
+    };
+    H.eski.forEach(function (r) { ekle(r, false); }); H.bu.forEach(function (r) { ekle(r, true); });
+    return Object.keys(o).map(function (k) { return o[k]; }).filter(function (x) { return kno(x.kademe) > 0; })
+      .sort(function (a, b) { return kno(a.kademe) - kno(b.kademe) || tr(a.sinif, b.sinif) || b.bt - a.bt || Math.abs(b.ger) - Math.abs(a.ger) || tr(a.ad, b.ad); });
+  }
+  /** Bir carinin ayrıntısı: bu yıl ay ay (geçen yılla), yıl yıl, Etiket-1 dağılımı, hareketler. */
+  function cariDetay(H, ad) {
+    var I = H.I, C = I['Cari'], D = I['Durum'], T = I['Tutar'], E = I['Etiket-1'], U = I['USD'];
+    var L = H.bu.filter(function (r) { return r[C] === ad; }), O = H.once.filter(function (r) { return r[C] === ad; }), E0 = H.eski.filter(function (r) { return r[C] === ad; });
+    var kad = L.length ? L[0][I['Kademe']] : (E0[0] ? E0[0][I['Kademe']] : ''), gider = kno(kad) >= 2 && kno(kad) <= 5, sg = gider ? -1 : 1;
+    var bu = ayDizi(H, L, sg), gy = ayDizi(H, O, sg);
+    var yy = {}; E0.concat(L).forEach(function (r) { if (r[D] !== 'gerçekleşen') return; var y = yilOf(H, r); yy[y] = yy[y] || { tl: 0, usd: 0 }; yy[y].tl += n(r[T]) * sg; yy[y].usd += n(r[U]) * sg; });
+    var et = {}; L.forEach(function (r) { if (r[D] !== 'gerçekleşen') return; var e = r[E] || '(etiketsiz)'; et[e] = (et[e] || 0) + n(r[T]) * sg; });
+    return { ad: ad, kademe: kad, sinif: (L[0] || E0[0] || [])[I['Sınıf']] || '', gider: gider, bu: bu, gy: gy, gyTop: topla(O, function (r) { return r[D] === 'gerçekleşen' ? n(r[T]) * sg : 0; }),
+      yillar: Object.keys(yy).sort().map(function (y) { return { y: y, tl: yy[y].tl, usd: yy[y].usd }; }),
+      etiket: Object.keys(et).map(function (e) { return { ad: e, v: et[e] }; }).sort(function (a, b) { return b.v - a.v; }),
+      hareket: L.concat(E0).filter(function (r) { return r[D] === 'gerçekleşen' || r[D] === 'plan' || r[D] === 'dönemi gelmemiş'; }).sort(function (a, b) { return n(b[I['Tarih']]) - n(a[I['Tarih']]); }) };
+  }
+
+  // ---------------------------------------------------------------- Tasarruf (yalnız izinle: gelir satırları)
+  /** kalan = gelir − arınma − vecibe − masraf − hasene (1–5, gerçekleşen); yalnız biten aylar. hedef: sahibin oranı (Tasarruf!D8) ya da geçen yılın aynı dönemi. */
+  function tasarruf(H, hedefElle) {
+    var I = H.I, K = I['Kademe'], D = I['Durum'], T = I['Tutar'], C = I['Cari'], son = H.a - 1;
+    var ayK = function (L, j) { var g = 0, k = 0, p = [0, 0, 0, 0, 0, 0]; L.forEach(function (r) { if (r[D] !== 'gerçekleşen' || ay(H, r) !== j) return; var q = kno(r[K]); if (q < 1 || q > 5) return; var v = n(r[T]); p[q] += v; k += v; if (q === 1) g += v; }); return { gel: g, kal: k, p: p, o: g ? k / g : null }; };
+    var bu = [], gy = []; for (var j = 1; j <= 12; j++) { bu.push(ayK(H.bu, j)); gy.push(ayK(H.once, j)); }
+    var donem = function (A, m) { var g = 0, k = 0, p = [0, 0, 0, 0, 0, 0]; for (var j = 0; j < m; j++) { g += A[j].gel; k += A[j].kal; for (var q = 1; q <= 5; q++) p[q] += A[j].p[q]; } return { gel: g, kal: k, p: p, o: g ? k / g : null }; };
+    var ytd = donem(bu, son), gyd = donem(gy, son), sonOn2 = { gel: 0, kal: 0 };
+    for (var j2 = 0; j2 < 12; j2++) { var A = j2 < son ? bu[j2] : (j2 >= son ? gy[j2] : null); if (A) { sonOn2.gel += A.gel; sonOn2.kal += A.kal; } }
+    var hedef = sayi(hedefElle) ? hedefElle : gyd.o, ys = { gel: 0, kal: 0 };
+    H.bu.forEach(function (r) { var q = kno(r[K]); if (q < 1 || q > 5) return; if (r[D] === 'gerçekleşen' || r[D] === 'plan' || r[D] === 'dönemi gelmemiş') { ys.kal += n(r[T]); if (q === 1) ys.gel += n(r[T]); } });
+    // oranı ne oynattı: masraf carilerinin gelirdeki payı (bu yıl ↔ geçen yılın aynı dönemi), puan
+    var pay = function (L, g) { var o = {}; L.forEach(function (r) { if (r[D] === 'gerçekleşen' && r[K] === '4 Masraf' && ay(H, r) <= son) o[r[C]] = (o[r[C]] || 0) - n(r[T]); }); Object.keys(o).forEach(function (c) { o[c] = g ? o[c] / g : 0; }); return o; };
+    var p1 = pay(H.bu, ytd.gel), p0 = pay(H.once, gyd.gel), fark = tekil(Object.keys(p1).concat(Object.keys(p0))).map(function (c) { return { ad: c, d: (p1[c] || 0) - (p0[c] || 0), bu: p1[c] || 0, gy: p0[c] || 0 }; });
+    fark.sort(function (a, b) { return b.d - a.d; });
+    return { son: son, aylar: bu, gyAylar: gy, ytd: ytd, gy: gyd, son12: { o: sonOn2.gel ? sonOn2.kal / sonOn2.gel : null, kal: sonOn2.kal }, hedef: hedef, hedefElle: sayi(hedefElle), ys: { gel: ys.gel, kal: ys.kal, o: ys.gel ? ys.kal / ys.gel : null },
+      artan: fark.filter(function (x) { return x.d > 0.0005; }).slice(0, 4), azalan: fark.filter(function (x) { return x.d < -0.0005; }).slice(-4).reverse() };
+  }
+
+  // ---------------------------------------------------------------- Hak, Proje, Mülk
+  /** Vecibe (3) ve Hasene (5) ay ay cari cari (gider artı). */
+  function hakAy(H) { return [masrafAy(H, '3 Vecibe'), masrafAy(H, '5 Hasene')]; }
+  /** Projeler: tablo + satırlardan harcanan (TL, USD), yıl yıl ve cari cari. */
+  function projeler(H) {
+    var T0 = H.R.t && H.R.t.proje; if (!T0) return [];
+    var b = ix(T0.b), I = H.I, P = I['Proje'], D = I['Durum'], T = I['Tutar'], U = I['USD'], C = I['Cari'];
+    var tum = H.eski.concat(H.bu), E2 = I['Etiket-2'], E4 = I['Etiket-4'];
+    // finansman (e-tablodaki gibi): kur farkı, kredi ve vade farkı satırları; projenin dolar toplamına dahil
+    var finansmanMi = function (x) { return x[I['Tür']] === 'KF' || /kredi|vade farkı/i.test(String(x[E2] || '')) || /vade farkı/i.test(String(x[E4] || '')); };
+    return T0.r.map(function (r) {
+      var ad = r[b['Proje']], L = tum.filter(function (x) { return x[P] === ad; }), G = L.filter(function (x) { return x[D] === 'gerçekleşen' || x[D] === 'kur farkı'; }), Pl = L.filter(function (x) { return x[D] === 'plan' || x[D] === 'dönemi gelmemiş'; });
+      var cari = {}, yl = {}; G.forEach(function (x) { cari[x[C]] = (cari[x[C]] || 0) - n(x[T]); var y = yilOf(H, x); yl[y] = (yl[y] || 0) - n(x[T]); });
+      return { ad: ad, tur: r[b['Tür']], mulk: r[b['Mülk']], bas: r[b['Başlangıç']], bit: r[b['Bitiş']], butce: r[b['Bütçe']], hikaye: r[b['Hikaye']],
+        harcanan: -topla(G, function (x) { return n(x[T]); }), usd: -topla(G, function (x) { return n(x[U]); }), fin: -topla(G.filter(finansmanMi), function (x) { return n(x[U]); }), plan: -topla(Pl, function (x) { return n(x[T]); }),
+        cari: Object.keys(cari).map(function (c) { return { ad: c, v: cari[c] }; }).sort(function (a, c) { return c.v - a.v; }),
+        yil: Object.keys(yl).sort().map(function (y) { return { y: y, v: yl[y] }; }), satir: L.sort(function (a, c) { return n(c[I['Tarih']]) - n(a[I['Tarih']]); }) };
+    }).sort(function (a, c) { return (c.bas || 0) - (a.bas || 0); });
+  }
+  /** Mülk tarihçesi (değer tablosu `mülk`, uzun biçim) → mülk başına özet ve yıl yıl. birim: 'TL' | 'Reel (2025 TL)' | 'Gram altın' | 'USD'. */
+  function mulkler(H, birim) {
+    var T0 = H.R.t && H.R.t['mülk']; if (!T0) return [];
+    var b = ix(T0.b), v = b[birim || 'TL'], ad = tekil(T0.r.map(function (r) { return r[b['Mülk']]; }));
+    return ad.map(function (m) {
+      var L = T0.r.filter(function (r) { return r[b['Mülk']] === m; }), al = function (tur, kalem) { var r = L.filter(function (x) { return x[b['Tür']] === tur && (kalem == null || x[b['Kalem']] === kalem); }); return r; };
+      var top = {}; al('toplam').forEach(function (r) { top[r[b['Kalem']]] = r[v]; });
+      var deg = al('değer')[0], yil = {}; al('yıl').forEach(function (r) { var y = r[b['Yıl']]; (yil[y] = yil[y] || {})[r[b['Kalem']]] = r[v]; });
+      return { ad: m, sinif: (L[0] || [])[b['Sınıf']], top: top, deger: deg ? deg[v] : null, degerNot: deg ? deg[b['Kalem']] : '', yil: Object.keys(yil).filter(Boolean).sort().map(function (y) { return Object.assign({ y: y }, yil[y]); }),
+        evre: al('evre').map(function (r) { return { ad: r[b['Kalem']], v: r[v] }; }), kalem: al('kalem').map(function (r) { return { ad: r[b['Kalem']], v: r[v] }; }) };
+    });
+  }
+  /** Değer tablosunu nesnelere çevirir. */
+  function tablo(R, ad) { var T0 = R.t && R.t[ad]; if (!T0) return null; var b = T0.b; return T0.r.map(function (r) { var o = {}; b.forEach(function (k, i) { o[k] = r[i]; }); return o; }); }
+  function ozet(R, ad) { var r = (R.oz || []).filter(function (x) { return x[0] === ad; })[0]; return r ? r[1] : null; }
+
+  var api = { KADEME: KADEME, KADEME_AD: KADEME_AD, hazirla: hazirla, kademe: kademe, kademeAy: kademeAy, masrafAy: masrafAy, etiketAy: etiketAy, oteki: oteki, masrafAylar: masrafAylar,
+    kademeYil: kademeYil, yillar: yillar, masrafYil: masrafYil, cariler: cariler, cariDetay: cariDetay, tasarruf: tasarruf, hakAy: hakAy, projeler: projeler, mulkler: mulkler,
+    tablo: tablo, ozet: ozet, ix: ix, kno: kno, sade: sade, ay: ay, yilOf: yilOf };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else kok.MizanRapor = api;
+})(typeof self !== 'undefined' ? self : globalThis);

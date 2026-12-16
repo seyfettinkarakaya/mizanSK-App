@@ -1,4 +1,4 @@
-/* MizanSK Pano · Cep 2.20 (sunucu 3.78, K-462): raporların ilk iki ekranı (Genel › Bugün, Masraf › Nereye) Cep'te.
+/* MizanSK Pano · Cep 2.21 (sunucu 3.79, K-462, K-463): Bugün ve Nereye burada; öteki rapor ekranları rapor-ekran.js'te (bu dosyanın parçalarıyla).
  * Rakamlar sunucudaki görüntüden gelir; görüntü e-tablonun yardımcı tablolarıyla AYNI hesaptır (92_Pano.gs). Burada hesap yok: yalnız çizim, sıralama, oran gösterimi.
  * Yanıt uçtan uca şifreli: AES-256-CTR + HMAC-SHA256; anahtarlar isteği imzalayan anahtardan türer, MAC isteğin nonce'una ve sürüme bağlıdır (başka yanıt yerine konamaz).
  * Maaş: PIN izni yoksa sunucu `acik` görüntüyü yollar (maaşı ele veren alanlar hiç yok); kilitli alan "şifreyle açılır" der, sahte rakam çizilmez.
@@ -73,7 +73,7 @@
     var h = K.h, S = K.S, P = { tam: null, acik: null, satir: null }, ip = null, ro = [], mod = { cari: 'ay', yil: 'cari' }, surer = false, nakitApi = null;
 
     function kurum() { return !!(S.cfg && S.cfg.okur); }
-    function izin() { return !kurum() && (!!S.pin || !!(S.g && S.g.e > Date.now())); }
+    function izin() { return kurum() ? !!(S.kurumG && S.kurumG.e > Date.now()) : (!!S.pin || !!(S.g && S.g.e > Date.now())); }   // 2.21: kurumda izin yalnız telefon onayıyla (bellekte)
     function gecerli() { if (!izin()) P.tam = null; return (izin() && P.tam) || P.acik || null; }
 
     // ---------------------------------------------------------------- veri: sunucu, cihaz kopyası
@@ -90,7 +90,7 @@
       return k;
     }
     function kopyaYaz(k) {
-      if (kurum() || k.k === 'satir' || (k.k === 'tam' && !S.faceId)) return;             // kurumda cihazda hiç kopya yok; maaşlı görüntü yalnız Face ID kipinde
+      if (kurum() || k.k === 'satir' || ((k.k === 'tam' || k.k === 'r' || k.k === 'y') && !S.faceId)) return;             // kurumda cihazda hiç kopya yok; maaşlı görüntü yalnız Face ID kipinde
       K.Depo().ozelYaz('onb:pano-' + k.k, k).catch(function () { /* kopya ikinci planda */ });
     }
     async function kopyaYukle() {
@@ -100,15 +100,34 @@
         try { var k = await K.Depo().ozelOku('onb:pano-' + adlar[i]); if (k && k.T && k.T.s === SEMA && !P[adlar[i]]) { k.t = 0; P[adlar[i]] = k; } } catch (e) { /* yok */ }
       }
     }
+    // 2.21: rapor takımı (r | ra) ve önceki yıllar (y | ya); cihaz kopyası izin kipine göre ayrı anahtarda
+    function rKip(p) { return izin() ? p : (p === 'r' ? 'ra' : 'ya'); }
+    function rGecerli(p) { var m = P[p]; return m && m.k === rKip(p) ? m : null; }
+    async function getirP(p) {
+      var m = rGecerli(p), q = { p: p };
+      if (!m && !kurum() && !P['_k' + p]) { P['_k' + p] = 1; try { var c = await K.Depo().ozelOku('onb:pano-' + rKip(p)); if (c && c.T && c.T.s === SEMA && c.k === rKip(p)) { c.t = 0; P[p] = m = c; } } catch (e) { /* kopya yok */ } }
+      if (m) q.v = m.vk;
+      var d = await K.api('pano', q);
+      if (d && d.yok) { var e = new Error('Pano henüz hazır değil: sunucu ilk görüntüyü bir sonraki turda yazar.'); e.kod = 'pano_yok'; throw e; }
+      if (d && d.ayni && m) { m.z = d.z; m.t = Date.now(); return m; }
+      var T = await zarfAc(S.cfg.token, d._n, d);
+      if (!T || T.s !== SEMA) throw new Error('Pano biçimi bu uygulamadan yeni: sayfayı yenile');
+      var k = { vk: d.v, z: d.z, k: d.k, T: T, t: Date.now() };
+      P[p] = k;
+      if (!kurum() && (d.k === 'ra' || d.k === 'ya' || S.faceId)) K.Depo().ozelYaz('onb:pano-' + d.k, k).catch(function () { /* kopya ikinci planda */ });
+      return k;
+    }
 
     // ---------------------------------------------------------------- ekran
     function ekran(ad) {
+      if (raporEkrani(ad)) { temizle(); return RE.ekran(ad); }
       var kap = K.ekranHazir(false); kap.classList.add('pn-ekran');
       var g = gecerli();
       if (g) { ciz(ad, g); if (!g.t || Date.now() - g.t > 60000 || (izin() && g.k !== 'tam')) tazele(); return; }
       temizle(); kap.replaceChildren(h('div', { class: 'pn' }, ust(ad, null), K.yukleniyor('Pano yükleniyor…'))); tazele(true);
     }
     function panoEkrani() { return S.ekran === 'bugun' || S.ekran === 'nereye'; }
+    function raporEkrani(ad) { return RE && RE.var(ad || S.ekran); }
     function tazele(ilk) {
       if (surer) return; surer = true; S.tazeleniyor = S.tazeleniyor || {}; S.tazeleniyor.pano = true; K.tazeIsaret();
       function bitti() { surer = false; S.tazeleniyor.pano = false; K.tazeIsaret(); }
@@ -126,18 +145,60 @@
       kap.replaceChildren(h('div', { class: 'pn' + (g.k === 'acik' ? ' pn-acik' : '') }, ust(ad, g), ad === 'nereye' ? nereye(g.T) : bugun(g.T, g.k === 'acik')));
       if (koru) kap.scrollTop = y;
     }
-    async function ac() { if (kurum()) return; if (await K.gizliAc()) { P.tam = null; tazele(); } }
+    async function ac() {
+      if (kurum()) return telefonOnay();
+      if (await K.gizliAc()) { P.tam = null; yeniden(); }
+    }
+    function yeniden() { if (raporEkrani()) RE.ekran(S.ekran); else if (panoEkrani()) tazele(); }
+    // 2.21 (K-463): kurum bilgisayarı maaşlı görünümü telefondan ister; izin 15 dk yalnız bellekte (S.kurumG), sayfa kapanınca ya da kilitte biter
+    var onayDurum = null;
+    function telefonOnay() {
+      if (onayDurum) return;
+      var kod = h('div', { class: 'pn-onay-kod num' }, '····'), dur = h('div', { class: 'pn-alt' }, 'İstek gönderiliyor…'), iptal = false, kalan = 0, zam = null;
+      var kutu = h('div', { class: 'pn-ort pn-ort-orta' }, h('section', { class: 'pn-onay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Telefondan onay' },
+        h('h2', null, 'Telefondan onay'), h('p', null, 'Telefonunda Mizan’ı aç. Çıkan istekte bu kodu gör ve Face ID ya da şifreyle onayla. İzin 15 dakika sürer; bu bilgisayara hiçbir şey yazılmaz.'),
+        kod, dur, h('div', { class: 'pn-ara' }, h('button', { class: 'pn-btn', onclick: kapat }, 'Vazgeç'))));
+      function kapat() { iptal = true; if (zam) clearTimeout(zam); kutu.remove(); onayDurum = null; }
+      onayDurum = kutu; document.body.appendChild(kutu);
+      K.api('onayIste', { is: 'iste' }).then(function (r) {
+        if (iptal) return; kod.textContent = r.kod; kalan = r.sure || 300; var bas = Date.now(), id = r.id;
+        (function yokla() {
+          if (iptal) return; var k = Math.max(0, Math.round(kalan - (Date.now() - bas) / 1000));
+          dur.textContent = 'Telefondan onay bekleniyor · ' + Math.floor(k / 60) + ':' + ('0' + k % 60).slice(-2);
+          if (k <= 0) { dur.textContent = 'Süre doldu; yeniden iste.'; return; }
+          K.api('onayIste', { is: 'durum', id: id }).then(function (d) {
+            if (iptal) return;
+            if (d.durum === 'onayli' && d.g) { S.kurumG = d.g; kapat(); izinZamanla(); K.toast('Maaşlı görünüm 15 dakika açık'); yeniden(); return; }
+            if (d.durum === 'red') { dur.textContent = 'Telefondan reddedildi.'; return; }
+            if (d.durum === 'süre' || d.durum === 'yok') { dur.textContent = 'Süre doldu; yeniden iste.'; return; }
+            zam = setTimeout(yokla, 3000);
+          }, function () { if (!iptal) zam = setTimeout(yokla, 5000); });
+        })();
+      }, function (e) { if (!iptal) dur.textContent = K.hataMetni(e); });
+    }
+    var izinZam = null;
+    function izinZamanla() {
+      if (izinZam) clearTimeout(izinZam);
+      var g = S.kurumG; if (!g) return;
+      izinZam = setTimeout(function () { S.kurumG = null; P.tam = null; P.r = null; P.y = null; K.toast('Maaşlı görünümün süresi doldu'); yeniden(); }, Math.max(1000, g.e - Date.now()));
+    }
+    function kurumKapat() { S.kurumG = null; if (izinZam) clearTimeout(izinZam); P.tam = null; P.r = null; P.y = null; yeniden(); }
 
+    function kilitDugme(kapali) {
+      if (kurum() && izin()) { var dk = Math.max(1, Math.round((S.kurumG.e - Date.now()) / 60000)); return h('span', { class: 'pn-cip' }, 'Maaş açık · ' + dk + ' dk', h('button', { class: 'pn-baglanti', onclick: kurumKapat }, 'Kapat')); }
+      if (!kapali) return null;
+      return h('button', { class: 'pn-btn', onclick: ac }, K.ic('kilit', 18), kurum() ? 'Maaşı aç · telefondan onay' : 'Şifreyle aç');
+    }
+    function menuDugme() { return h('button', { class: 'pn-btn pn-menu-d', 'aria-label': 'Raporlar menüsü', onclick: function () { if (RE) RE.menu(); } }, '☰ Raporlar'); }
     function ust(ad, g) {
       var y = g ? yas(g.z) : null, sag = h('div', { class: 'pn-eylem' });
-      if (g && g.k === 'acik') sag.appendChild(kurum() ? h('span', { class: 'pn-cip' }, K.ic('kilit', 18), 'Kurum kipi · maaş kapalı') : h('button', { class: 'pn-btn', onclick: ac }, K.ic('kilit', 18), 'Şifreyle aç'));
+      var kd = kilitDugme(g && g.k === 'acik'); if (kd) sag.appendChild(kd);
       if (ad === 'nereye' && g) sag.appendChild(h('button', { class: 'pn-btn', onclick: csvHareket }, 'CSV indir'));
       if (g) sag.appendChild(h('button', { class: 'pn-btn pn-yazdir', onclick: function () { window.print(); } }, 'Yazdır'));
       sag.appendChild(h('button', { class: 'pn-btn', onclick: function () { tazele(); } }, 'Yenile'));
       if (kurum()) sag.appendChild(h('button', { class: 'pn-btn', onclick: function () { K.kilitle(); } }, 'Kilitle'));
-      var seg = h('div', { class: 'seg pn-seg' }, [['bugun', 'Bugün'], ['nereye', 'Nereye']].map(function (x) { return h('button', { class: ad === x[0] ? 'on' : '', onclick: function () { K.git(x[0]); } }, x[1]); }));
-      return h('header', { class: 'pn-ust' }, h('div', { class: 'pn-bas' }, h('h1', null, ad === 'nereye' ? 'Nereye' : 'Bugün'),
-        y ? h('span', { class: 'pn-yas' + (y.eski ? ' sari' : '') }, (y.eski ? '◆ ' : '') + 'son güncelleme ' + y.saat + ' · ' + y.metin) : null), sag, seg);
+      return h('header', { class: 'pn-ust' }, menuDugme(), h('div', { class: 'pn-bas' }, h('h1', null, ad === 'nereye' ? 'Nereye' : 'Bugün'),
+        y ? h('span', { class: 'pn-yas' + (y.eski ? ' sari' : '') }, (y.eski ? '◆ ' : '') + 'son güncelleme ' + y.saat + ' · ' + y.metin) : null), sag);
     }
 
     // ---------------------------------------------------------------- ortak parçalar
@@ -146,10 +207,10 @@
     }
     function rozet(sem, metin) { return h('div', { class: 'pn-rozet ' + (HUK[sem] || 'gri') }, sem ? h('b', null, sem) : null, h('span', null, metin)); }
     function kilitNot(metin) {
-      return h('div', { class: 'pn-kilitli' }, K.ic('kilit', 20), kurum() ? h('span', null, 'bu bilgisayarda kapalı') : h('button', { class: 'pn-baglanti', onclick: ac }, metin || 'şifreyle açılır'));
+      return h('div', { class: 'pn-kilitli' }, K.ic('kilit', 20), h('button', { class: 'pn-baglanti', onclick: ac }, kurum() ? 'telefondan onayla açılır' : metin || 'şifreyle açılır'));   // 2.21: kurumda telefon onayı
     }
     function kpi(o) {
-      return h('section', { class: 'pn-kpi' }, h('div', { class: 'pn-et' }, o.et),
+      return h('section', { class: 'pn-kpi' + (o.ek ? ' pn-kpi-ek' : '') }, h('div', { class: 'pn-et' }, o.et),
         o.kilit ? kilitNot() : h('div', { class: 'pn-buyuk num' + (o.kirmizi ? ' kirmizi' : '') }, o.buyuk),
         o.alt1 ? h('div', { class: 'pn-alt1' }, o.alt1) : null, o.rozet && o.rozet[1] ? rozet(o.rozet[0], o.rozet[1]) : null, o.cubuk || null, o.ek || null,
         o.alt ? h('div', { class: 'pn-alt' }, o.alt) : null);
@@ -194,7 +255,7 @@
         var ust = Math.max.apply(null, o.veri.map(function (v) { return v.top || 0; }).concat([o.cizgi || 0, 1e-9])) * 1.08;
         var sy = function (v) { return pt + (1 - v / ust) * (H - pt - pb); }, svg = sv('svg', { class: 'pn-svg', width: w, height: H, viewBox: '0 0 ' + w + ' ' + H, 'aria-hidden': 'true' });
         svg.appendChild(sv('line', { class: 'pn-eksen', x1: 0, x2: w, y1: sy(0), y2: sy(0) }));
-        var ets = [];
+        var ets = [], lw = Math.max.apply(null, o.veri.map(function (v) { return String(v.ad).length; }).concat([1])) * 8.5 + 6, eAdim = Math.max(1, Math.ceil(lw / slot));   // dar ekranda ay adları üst üste binmesin: sondan başlayarak seyrelt
         o.veri.forEach(function (v, i) {
           var x = i * slot + (slot - bw) / 2, alt = 0;
           (v.deg || []).forEach(function (d, j) {
@@ -206,7 +267,7 @@
           var ey = sy(alt) - 7, cy = sayi(o.cizgi) && o.cizgi > 0 ? sy(o.cizgi) : null;
           if (cy != null && cy > ey - 15 && cy < ey + 5) ey = cy - 5;                          // etiket çizginin üstüne çıkar (çizgi rakamın içinden geçmesin)
           if (et) ets.push(sv('text', { class: 'pn-t', x: yuvarla(x + bw / 2), y: yuvarla(ey), 'text-anchor': 'middle' }, et));
-          svg.appendChild(sv('text', { class: 'pn-t pn-t2', x: yuvarla(x + bw / 2), y: H - 7, 'text-anchor': 'middle' }, v.ad));
+          if ((n - 1 - i) % eAdim === 0) svg.appendChild(sv('text', { class: 'pn-t pn-t2', x: yuvarla(x + bw / 2), y: H - 7, 'text-anchor': 'middle' }, v.ad));
         });
         if (sayi(o.cizgi) && o.cizgi > 0) svg.appendChild(sv('line', { class: 'pn-butce', x1: 0, x2: w, y1: yuvarla(sy(o.cizgi)), y2: yuvarla(sy(o.cizgi)) }));   // adı lejantta (sütun etiketiyle çakışmasın)
         ets.forEach(function (t) { svg.appendChild(t); });   // değer etiketleri çizginin üstünde (zemin renkli kenarla okunur)
@@ -252,13 +313,13 @@
     }
     function kpiNakit(b, A) {
       var r = hukum(hv(b.bv, 1)), bos = hv(b.b, 4) === '';
-      if (A || bos) return kpi({ et: 'Hesaplardaki para', buyuk: tl(hv(b.b, 1)), alt1: 'kart borcu ' + tl(hv(b.b, 3)), rozet: r, alt: A ? h('span', null, 'Serbest nakit ', kurum() ? 'bu bilgisayarda kapalı' : h('button', { class: 'pn-baglanti', onclick: ac }, 'şifreyle açılır')) : null });
+      if (A || bos) return kpi({ et: 'Hesaplardaki para', buyuk: tl(hv(b.b, 1)), alt1: 'kart borcu ' + tl(hv(b.b, 3)), rozet: r, alt: A ? h('span', null, 'Serbest nakit ', h('button', { class: 'pn-baglanti', onclick: ac }, kurum() ? 'telefondan onayla açılır' : 'şifreyle açılır')) : null });
       return kpi({ et: 'Serbest nakit', buyuk: tl(hv(b.b, 4)), kirmizi: hv(b.b, 4) < 0, alt1: 'hesaplarda ' + tl(hv(b.b, 1)) + ' · kart borcu ' + tl(hv(b.b, 3)), rozet: r });
     }
     function kpiNv(T, b, A) {
       var sr = (T.sr || []).slice(-14), kutu = null;
       if (!A && sr.length > 2) { kutu = h('div', { class: 'pn-mini', role: 'img', 'aria-label': 'Net varlık seyri: ' + gunAy(sr[0][0]) + ' ' + kisa(sr[0][1]) + ', ' + gunAy(sr[sr.length - 1][0]) + ' ' + kisa(sr[sr.length - 1][1]) }); mini(kutu, sr); }
-      return kpi({ et: 'Net varlık', buyuk: tl(hv(b.b, 5)), alt1: A ? '' : temizMetin(hv(b.cp, 2)), alt: A ? h('span', null, 'Aylık değişim ve seyir ', kurum() ? 'bu bilgisayarda kapalı' : h('button', { class: 'pn-baglanti', onclick: ac }, 'şifreyle açılır')) : null, ek: kutu ? h('div', null, kutu, h('div', { class: 'pn-uclar' }, h('span', null, gunAy(sr[0][0]) + ' ' + kisa(sr[0][1])), h('span', null, kisa(sr[sr.length - 1][1])))) : null });
+      return kpi({ et: 'Net varlık', buyuk: tl(hv(b.b, 5)), alt1: A ? '' : temizMetin(hv(b.cp, 2)), alt: A ? h('span', null, 'Aylık değişim ve seyir ', h('button', { class: 'pn-baglanti', onclick: ac }, kurum() ? 'telefondan onayla açılır' : 'şifreyle açılır')) : null, ek: kutu ? h('div', null, kutu, h('div', { class: 'pn-uclar' }, h('span', null, gunAy(sr[0][0]) + ' ' + kisa(sr[0][1])), h('span', null, kisa(sr[sr.length - 1][1])))) : null });
     }
     function dikkat(b) {
       var L = (b.bk || []).concat((b.cr || []).slice(1)).filter(function (r) { return r && r[1]; }), sorun = L.filter(function (r) { return r[0] !== '✓'; }), iyi = L.filter(function (r) { return r[0] === '✓'; });
@@ -298,13 +359,13 @@
       ciz2();
       return panel('yak', 'Yaklaşan ödemeler', '90 gün · ' + L.length + ' kalem', govde);
     }
-    function kilitMetin() { return h('span', { class: 'pn-kilit-m', title: kurum() ? 'bu bilgisayarda kapalı' : 'şifreyle açılır' }, K.ic('kilit', 16)); }
+    function kilitMetin() { return h('span', { class: 'pn-kilit-m', title: kurum() ? 'telefondan onayla açılır' : 'şifreyle açılır' }, K.ic('kilit', 16)); }
     function panelNakit(b, A) {
       var U = (b.u || []).filter(function (r) { return sayi(r[0]) && sayi(r[1]); });
       if (A || U.length < 2) {
         return panel('nak pn-nak-kilit', 'Nakit seyri', null, h('div', { class: 'pn-kilit' }, K.ic('kilit', 22),
-          h('span', null, U.length < 2 && !A ? 'Nakit seyri verisi yok.' : kurum() ? 'Nakit seyri maaş günlerini gösterdiği için bu bilgisayarda kapalı.' : 'Nakit seyri maaş günlerini gösterir; şifreyle açılır.'),
-          A && !kurum() ? h('button', { class: 'pn-btn', onclick: ac }, 'Şifreyle aç') : null));
+          h('span', null, U.length < 2 && !A ? 'Nakit seyri verisi yok.' : kurum() ? 'Nakit seyri maaş günlerini gösterir; telefondan onayla açılır.' : 'Nakit seyri maaş günlerini gösterir; şifreyle açılır.'),
+          A ? h('button', { class: 'pn-btn', onclick: ac }, kurum() ? 'Telefondan onay iste' : 'Şifreyle aç') : null));
       }
       var kutu = h('div', { class: 'pn-grafik pn-nakit', role: 'img', 'aria-label': 'Nakit seyri 90 gün: bugün ' + kisa(U[0][1] * 1e6) + ', dip ' + kisa(hv(b.y, 0)) + ' ' + gunAy(hv(b.y, 1)) });
       grafik(kutu, function (w) { nakitCiz(kutu, w, U, b); });
@@ -575,6 +636,13 @@
         (n.o || []).filter(function (r) { return r[0] !== ''; }).map(function (r) { return [r[0], sinifAd(n, r[1])].concat(r.slice(2, 18)); }));
     }
 
-    return { ekran: ekran, kopyaYukle: kopyaYukle, birak: temizle, temizle: function () { P.tam = P.acik = P.satir = null; temizle(); }, zarfAc: zarfAc };
+    // 2.21: rapor ekranları (rapor-ekran.js) bu parçalarla çizer
+    var kit = { h: h, sv: sv, P: P, AY: AY, HUK: HUK, NAKDE: NAKDE, SINIF_RENK: SINIF_RENK, sayi: sayi, tl: tl, tlIsaret: tlIsaret, kisa: kisa, yuzde: yuzde, miktar: miktar, gunAy: gunAy, tarihTam: tarihTam,
+      gunSonra: gunSonra, yas: yas, temizMetin: temizMetin, kademeAd: kademeAd, yuvarla: yuvarla, doldur: doldur, panel: panel, rozet: rozet, kilitNot: kilitNot, kpi: kpi, cubuk: cubuk, grafik: grafik,
+      ipGoster: ipGoster, ipGizle: ipGizle, odakIp: odakIp, kolonlar: kolonlar, mini: mini, cekmece: cekmece, csvIndir: csvIndir, nakitCiz: function (kutu, w, U, b) { nakitCiz(kutu, w, U, b); },
+      kurum: kurum, izin: izin, ac: ac, getirP: getirP, rGecerli: rGecerli, gecerli: gecerli, getir: getir, kilitDugme: kilitDugme, menuDugme: menuDugme, ro: function (r) { ro.push(r); }, temizle: temizle };
+    var RE = kok.MizanRaporEkran ? kok.MizanRaporEkran(K, kit) : null;
+    return { ekran: ekran, kopyaYukle: kopyaYukle, birak: temizle, temizle: function () { P.tam = P.acik = P.satir = P.r = P.y = null; S.kurumG = null; temizle(); }, zarfAc: zarfAc,
+      raporVar: function (ad) { return ad === 'bugun' || ad === 'nereye' || raporEkrani(ad); }, menu: function () { if (RE) RE.menu(); }, ekranlar: function () { return RE ? RE.liste() : []; } };
   };
 })(window);
