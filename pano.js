@@ -193,7 +193,7 @@
       return h('button', { class: 'pn-btn pn-kilit-d', 'aria-label': m, onclick: ac }, K.ic('kilit', 18), h('span', { class: 'pn-dt' }, m));   // 2.22: telefonda yalnız simge
     }
     function ust(ad, g) {
-      return ustKur({ ad: ad, baslik: ad === 'nereye' ? 'Nereye' : 'Bugün', y: g ? yas(g.z) : null, kapali: g && g.k === 'acik', yazdir: !!g, yenile: function () { tazele(); },
+      return ustKur({ ad: ad, baslik: (RE && RE.ad(ad)) || (ad === 'nereye' ? 'Masraf · Bu ay' : 'Şelale · Bugün'), y: g ? yas(g.z) : null, kapali: g && g.k === 'acik', yazdir: !!g, yenile: function () { tazele(); },
         ek: ad === 'nereye' && g ? [h('button', { class: 'pn-btn pn-csv', onclick: csvHareket }, 'CSV indir')] : null });
     }
     // ---------------------------------------------------------------- 2.22: başlık ve grubun sekmeleri (bütün rapor ekranlarında ortak)
@@ -211,10 +211,13 @@
       sag.appendChild(h('button', { class: 'pn-btn pn-yenile', onclick: o.yenile }, 'Yenile'));
       if (kurum()) sag.appendChild(h('button', { class: 'pn-btn', onclick: function () { K.kilitle(); } }, 'Kilitle'));
       var isd = K.isDugme ? K.isDugme() : null; if (isd) sag.appendChild(isd);
-      var bas = h('header', { class: 'pn-ust' }, h('div', { class: 'pn-bas' }, h('h1', null, h('span', { class: 'pn-ad-u' }, o.baslik), h('span', { class: 'pn-ad-k' }, kisaAd(o.ad) || o.baslik)),
+      var bas = h('header', { class: 'pn-ust' }, h('div', { class: 'pn-bas' }, h('h1', null, h('span', { class: 'pn-ad-u' }, o.baslik), h('span', { class: 'pn-ad-k' }, (RE && RE.grupAd(o.ad)) || kisaAd(o.ad) || o.baslik)),   // 2.25: telefonda başlık kademe adı, ekranlar altta sekme
         y ? h('span', { class: 'pn-yas' + (y.eski ? ' sari' : '') }, (y.eski ? '◆ ' : '') + 'son güncelleme ' + y.saat + ' · ' + y.metin) : null, o.yasEk || null), sag);
-      var g = grupBul(o.ad);
-      return [bas, g && g[1].length > 1 ? h('nav', { class: 'pn-sekme', 'aria-label': g[0] + ' raporları' }, g[1].map(function (x) {
+      var g = grupBul(o.ad), kr = g && g[2] ? ' kr kr' + g[2] : '';
+      if (o.sekme && o.sekme.length > 1) return [bas, h('nav', { class: 'pn-sekme pn-sekme-ic' + kr, 'aria-label': o.sekmeAd || 'sekmeler' }, o.sekme.map(function (x) {   // 2.25: ekranın kendi sekmeleri (ör. mülk mülk)
+        return h('button', { class: x.on ? 'on' : '', 'aria-current': x.on ? 'page' : null, onclick: x.fn }, x.ad);
+      }))];
+      return [bas, g && g[1].length > 1 ? h('nav', { class: 'pn-sekme' + kr, 'aria-label': g[0] + ' raporları' }, g[1].map(function (x) {
         return h('button', { 'data-ad': x[0], class: x[0] === o.ad ? 'on' : '', 'aria-current': x[0] === o.ad ? 'page' : null, onclick: function () { if (x[0] !== S.ekran) K.git(x[0]); } }, kisaAd(x[0]) || x[1]);
       })) : null];
     }
@@ -242,14 +245,39 @@
       return h('div', { class: 'pn-kilitli' }, K.ic('kilit', 20), h('button', { class: 'pn-baglanti', onclick: ac }, kurum() ? 'telefondan onayla açılır' : metin || 'şifreyle açılır'));   // 2.21: kurumda telefon onayı
     }
     function kpi(o) {
-      var et = o.git ? h('button', { class: 'pn-et pn-et-git', 'aria-label': o.et + ': ' + (RE ? RE.ad(o.git) || '' : '') + ' raporunu aç', onclick: function () { K.git(o.git); } }, o.et) : h('div', { class: 'pn-et' }, o.et);
-      var k = h('section', { class: 'pn-kpi' + (o.ek ? ' pn-kpi-ek' : '') + (o.git ? ' pn-kpi-git' : '') }, et,
+      // 2.25: git ekran adı (raporu açar) ya da işlev (aynı ekranda ayrıntıya iner)
+      var fn = typeof o.git === 'function' ? o.git : o.git ? function () { K.git(o.git); } : null;
+      var et = fn ? h('button', { class: 'pn-et pn-et-git', 'aria-label': o.et + ': ' + (typeof o.git === 'string' ? (RE ? RE.ad(o.git) || '' : '') + ' raporunu aç' : 'ayrıntıyı aç'), onclick: fn }, o.et) : h('div', { class: 'pn-et' }, o.et);
+      var k = h('section', { class: 'pn-kpi' + (o.ek ? ' pn-kpi-ek' : '') + (fn ? ' pn-kpi-git' : '') }, et,
         o.kilit ? kilitNot() : h('div', { class: 'pn-buyuk num' + (o.kirmizi ? ' kirmizi' : '') }, o.buyuk),
         o.alt1 ? h('div', { class: 'pn-alt1' }, o.alt1) : null, o.rozet && o.rozet[1] ? rozet(o.rozet[0], o.rozet[1]) : null, o.cubuk || null, o.ek || null,
         o.alt ? h('div', { class: 'pn-alt' }, o.alt) : null);
-      if (o.git) k.addEventListener('click', function (e) { if (!e.target.closest('button, a')) K.git(o.git); });   // 2.22: kutunun boş yerine dokunmak da raporu açar
+      if (fn) k.addEventListener('click', function (e) { if (!e.target.closest('button, a')) fn(); });   // 2.22: kutunun boş yerine dokunmak da raporu açar
       return k;
     }
+    /** 2.25: aynı ekranda ayrıntıya iner. hedef: panel başlığının (h2) başı ya da '.' ile başlayan seçici; bulunan öğe kısaca vurgulanır. */
+    function bolum(hedef) {
+      return function () {
+        var kap = document.getElementById('ek'); if (!kap) return;
+        var el = null;
+        if (hedef.charAt(0) === '.') el = kap.querySelector(hedef);
+        else Array.prototype.some.call(kap.querySelectorAll('.pn-panel'), function (p) { var t = p.querySelector('h2'); if (t && t.textContent.trim().indexOf(hedef) === 0) { el = p; return true; } return false; });
+        if (!el) return;
+        var az = kok.matchMedia && kok.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        el.scrollIntoView({ behavior: az ? 'auto' : 'smooth', block: 'start' });
+        el.classList.remove('pn-vurgu'); void el.offsetWidth; el.classList.add('pn-vurgu');
+        setTimeout(function () { el.classList.remove('pn-vurgu'); }, 1600);
+      };
+    }
+    /** 2.25: satırı dokunulur yapar (klavyede Enter); içindeki düğme kendi işini yapar. */
+    function tik(el, fn) {
+      el.classList.add('pn-tik'); if (!el.hasAttribute('role')) el.setAttribute('role', 'button'); if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '0');
+      el.addEventListener('click', function (e) { var b = e.target.closest('button, a, input'); if (b && b !== el && el.contains(b)) return; fn(); });
+      el.addEventListener('keydown', function (e) { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); } });
+      return el;
+    }
+    /** 2.25: başka raporu açar ve oradaki bölüme iner. */
+    function gitBolum(ekran, hedef) { return function () { K.git(ekran); setTimeout(bolum(hedef), 80); }; }
     /** Bütçe çubuğu: ölçek bütçenin %0–125'i (bütçe çentiği %80'de); harcanan dolu, plan açık, kalan boş çerçeve, aşım kırmızı, olağan seyir ince çizgi. */
     function cubuk(o) {
       if (!(sayi(o.b) && o.b > 0)) return null;
@@ -344,7 +372,7 @@
     }
     function kpiDip(b, A) {
       var bk = (b.bk || [])[0] || [], dip = hv(b.y, 0), gunM = hukum(hv(b.bv, 3))[1];
-      return kpi({ git: 'nakit', et: 'Nakit dibi', buyuk: tl(dip), kirmizi: dip < 0, kilit: A && dip === '', alt1: gunM, rozet: [bk[0], bk[1]], alt: temizMetin(hv(b.bx, 4)) });
+      return kpi({ git: gitBolum('nakit', 'Nakit seyri'), et: 'Nakit dibi', buyuk: tl(dip), kirmizi: dip < 0, kilit: A && dip === '', alt1: gunM, rozet: [bk[0], bk[1]], alt: temizMetin(hv(b.bx, 4)) });
     }
     function kpiNakit(b, A) {
       var r = hukum(hv(b.bv, 1)), bos = hv(b.b, 4) === '';
@@ -354,7 +382,7 @@
     function kpiNv(T, b, A) {
       var sr = (T.sr || []).slice(-14), kutu = null;
       if (!A && sr.length > 2) { kutu = h('div', { class: 'pn-mini', role: 'img', 'aria-label': 'Net varlık seyri: ' + gunAy(sr[0][0]) + ' ' + kisa(sr[0][1]) + ', ' + gunAy(sr[sr.length - 1][0]) + ' ' + kisa(sr[sr.length - 1][1]) }); mini(kutu, sr); }
-      return kpi({ git: 'varlik', et: 'Net varlık', buyuk: tl(hv(b.b, 5)), alt1: A ? '' : temizMetin(hv(b.cp, 2)), alt: A ? h('span', null, 'Aylık değişim ve seyir ', h('button', { class: 'pn-baglanti', onclick: ac }, kurum() ? 'telefondan onayla açılır' : 'şifreyle açılır')) : null, ek: kutu ? h('div', null, kutu, h('div', { class: 'pn-uclar' }, h('span', null, gunAy(sr[0][0]) + ' ' + kisa(sr[0][1])), h('span', null, kisa(sr[sr.length - 1][1])))) : null });
+      return kpi({ git: gitBolum('varlik', 'Net varlık seyri'), et: 'Net varlık', buyuk: tl(hv(b.b, 5)), alt1: A ? '' : temizMetin(hv(b.cp, 2)), alt: A ? h('span', null, 'Aylık değişim ve seyir ', h('button', { class: 'pn-baglanti', onclick: ac }, kurum() ? 'telefondan onayla açılır' : 'şifreyle açılır')) : null, ek: kutu ? h('div', null, kutu, h('div', { class: 'pn-uclar' }, h('span', null, gunAy(sr[0][0]) + ' ' + kisa(sr[0][1])), h('span', null, kisa(sr[sr.length - 1][1])))) : null });
     }
     function dikkat(b) {
       var L = (b.bk || []).concat((b.cr || []).slice(1)).filter(function (r) { return r && r[1]; }), sorun = L.filter(function (r) { return r[0] !== '✓'; }), iyi = L.filter(function (r) { return r[0] === '✓'; });
@@ -386,7 +414,7 @@
             h('span', { class: 'sag num' }, r[3] === '' ? kilitMetin() : tlIsaret(r[3])), h('span', { class: 'sag num muted pn-ys-k' }, r[5] === '' ? '' : kisa(r[5])));
           var on = function () { if (nakitApi) nakitApi(r[0]); }, son = function () { if (nakitApi) nakitApi(null); };
           s.addEventListener('pointerenter', on); s.addEventListener('focus', on); s.addEventListener('pointerleave', son); s.addEventListener('blur', son);
-          govde.appendChild(s);
+          govde.appendChild(tik(s, gitBolum('nakit', 'Açık planlar')));   // 2.25: dokununca açık planlar
         });
         if (!L.length) govde.appendChild(h('div', { class: 'pn-bos' }, '90 gün içinde yazılı ödeme yok'));
         if (L.length > n) govde.appendChild(h('button', { class: 'pn-daha', onclick: function () { tum = !tum; ciz2(); } }, tum ? 'Daha az' : 'Tümü (' + L.length + ')'));
@@ -463,8 +491,8 @@
         h('div', { class: 'pn-tablo' }, L.map(function (r) {
           var lim = sayi(r[2]) && r[2] > 0 ? r[1] / r[2] : null, cb = null;
           if (lim != null) { cb = h('div', { class: 'pn-lim' }); var dol = h('i'); dol.style.width = Math.min(100, lim * 100) + '%'; cb.appendChild(dol); }
-          return h('div', { class: 'pn-ks' }, h('span', { class: 'pn-ks-a' }, String(r[0]), h('small', { class: r[3] > 0 && Math.floor(r[3]) < bugunSeri() ? 'sari' : null }, r[3] > 0 ? (Math.floor(r[3]) < bugunSeri() ? '◆ ' : '') + 'son ödeme ' + gunAy(r[3]) + ' · ' + gunSonra(r[3]) : 'ödeme günü yok')),
-            h('span', { class: 'pn-ks-l' }, cb, lim != null ? h('small', null, yuzde(lim) + ' limit') : null), h('span', { class: 'sag num' }, tl(r[1])));
+          return tik(h('div', { class: 'pn-ks' }, h('span', { class: 'pn-ks-a' }, String(r[0]), h('small', { class: r[3] > 0 && Math.floor(r[3]) < bugunSeri() ? 'sari' : null }, r[3] > 0 ? (Math.floor(r[3]) < bugunSeri() ? '◆ ' : '') + 'son ödeme ' + gunAy(r[3]) + ' · ' + gunSonra(r[3]) : 'ödeme günü yok')),
+            h('span', { class: 'pn-ks-l' }, cb, lim != null ? h('small', null, yuzde(lim) + ' limit') : null), h('span', { class: 'sag num' }, tl(r[1]))), gitBolum('nakit', 'Kartlar'));
         }), L.length ? null : h('div', { class: 'pn-bos' }, 'Borçlu kart yok')));
       if (bg.length) {
         var kutu = h('div', { class: 'pn-grafik', role: 'img', 'aria-label': 'Ödeme ayına göre kart yükü: ' + bg.map(function (r) { return r[0] + ' ' + Math.round(r[1]) + ' bin'; }).join(', ') });
@@ -481,8 +509,8 @@
         G.forEach(function (r) {
           var gun = sayi(r[5]) && r[5] > 0 ? Math.round(bugunS - r[5]) : null, eski = gun != null && gun > 7, doviz = r[3] && r[3] !== 'TRY' && r[3] !== 'TL';
           var birim = r[3] === 'GAU' ? 'gr altın' : r[3] === 'XAG' ? 'gr gümüş' : r[3];
-          govde.appendChild(h('div', { class: 'pn-hs' }, h('span', { class: 'pn-hs-a' }, String(r[0]), h('small', null, [r[1], doviz ? miktar(r[4]) + ' ' + birim : ''].filter(Boolean).join(' · '))),
-            h('span', { class: 'pn-hs-y ' + (eski ? 'sari' : 'muted') }, gun == null ? '' : (eski ? '◆ ' : '') + (gun <= 0 ? 'bugün' : gun + ' gün önce')), h('span', { class: 'sag num' }, tl(r[6]))));
+          govde.appendChild(tik(h('div', { class: 'pn-hs' }, h('span', { class: 'pn-hs-a' }, String(r[0]), h('small', null, [r[1], doviz ? miktar(r[4]) + ' ' + birim : ''].filter(Boolean).join(' · '))),
+            h('span', { class: 'pn-hs-y ' + (eski ? 'sari' : 'muted') }, gun == null ? '' : (eski ? '◆ ' : '') + (gun <= 0 ? 'bugün' : gun + ' gün önce')), h('span', { class: 'sag num' }, tl(r[6]))), gitBolum('varlik', 'Varlıklar')));
         });
       });
       if (sayi(hs.fon) && Math.round(hs.fon) !== 0) govde.appendChild(h('div', { class: 'pn-hs' }, h('span', { class: 'pn-hs-a' }, 'Fonlar', h('small', null, 'katılım fonları')), h('span'), h('span', { class: 'sag num' }, tl(hs.fon))));
@@ -499,13 +527,13 @@
     function d_(n, i) { return hv(n.dt, i); }
     function kpiAy(n) {
       var d = function (i) { return d_(n, i); };
-      if (!(d(3) > 0)) return kpi({ et: 'Bu ay · ' + d(15), buyuk: '—', alt1: 'bu ay için bütçe yazılmamış' });
-      return kpi({ et: 'Bu ay bütçeden kalan · ' + d(15), buyuk: tl(d(6)), kirmizi: d(6) < 0, rozet: [d(10), hv(n.fe, 1)], cubuk: cubuk({ h: d(4), p: d(5), b: d(3), o: d(7) }),
+      if (!(d(3) > 0)) return kpi({ et: 'Bu ay · ' + d(15), buyuk: '—', alt1: 'bu ay için bütçe yazılmamış', git: bolum('Cari cari') });
+      return kpi({ git: bolum('Cari cari'), et: 'Bu ay bütçeden kalan · ' + d(15), buyuk: tl(d(6)), kirmizi: d(6) < 0, rozet: [d(10), hv(n.fe, 1)], cubuk: cubuk({ h: d(4), p: d(5), b: d(3), o: d(7) }),
         alt: (function (a) { return a + (d(13) > 0 && !/cari aştı/.test(a) ? ' · ' + d(13) + ' cari aştı' : ''); })(temizMetin(hv(n.fe, 2))) });   // metin sayıyı zaten taşıyorsa yinelenmez
     }
     function kpiYil(n) {
       var d = function (i) { return d_(n, i); }, ck = (n.ck || [])[0] || [], r = hukum(ck[2]);
-      return kpi({ et: 'Yıl başından · ' + (d(1) === 12 ? 'bütün yıl' : 'Oca–' + AY[(d(1) || 1) - 1]), buyuk: tl(d(11)), rozet: [r[0], [r[1], ck[1]].filter(Boolean).join(' · ')],
+      return kpi({ git: bolum('Bu yıl'), et: 'Yıl başından · ' + (d(1) === 12 ? 'bütün yıl' : 'Oca–' + AY[(d(1) || 1) - 1]), buyuk: tl(d(11)), rozet: [r[0], [r[1], ck[1]].filter(Boolean).join(' · ')],
         cubuk: cubuk({ h: d(11), p: d(5), b: d(12) }), alt: temizMetin(hv(n.co, 0)) + ' Yıl sonu tahmini ' + kisa(hv(n.b, 2)) + ' · yıllık bütçe ' + kisa(hv(n.b, 1)) + '.' });
     }
     function kpiAsan(n) {
@@ -513,11 +541,11 @@
       var liste = fg.length ? h('div', { class: 'pn-kliste' }, h('div', { class: 'pn-alt' }, 'Yıl başından en çok aşan'), fg.map(function (r) {
         return h('button', { class: 'pn-ksat', onclick: function () { cariAc(r[0]); } }, h('span', null, String(r[0])), h('span', { class: 'num' }, '+' + kisa(r[2])));
       })) : h('div', { class: 'pn-alt' }, 'Yıl başından bütçesini aşan cari yok');
-      return kpi({ et: 'Bu ay bütçesini aşan', buyuk: a > 0 ? a + ' cari' : 'yok', kirmizi: a > 0, rozet: a > 0 ? ['▲', d_(n, 17) ? 'en çok ' + d_(n, 17) : 'aşım var'] : (y > 0 ? ['◆', y + ' cari sınıra yakın'] : ['✓', 'hepsi bütçe içinde']), ek: liste });
+      return kpi({ git: bolum('Cari cari'), et: 'Bu ay bütçesini aşan', buyuk: a > 0 ? a + ' cari' : 'yok', kirmizi: a > 0, rozet: a > 0 ? ['▲', d_(n, 17) ? 'en çok ' + d_(n, 17) : 'aşım var'] : (y > 0 ? ['◆', y + ' cari sınıra yakın'] : ['✓', 'hepsi bütçe içinde']), ek: liste });
     }
     function kpiSinif(n) {
       var ex = (n.ex || []).filter(function (r) { return r[1] !== ''; });
-      return kpi({ et: 'Sınıflar · bu ay', buyuk: null, ek: h('div', { class: 'pn-sinif' }, ex.map(function (r, i) {
+      return kpi({ git: bolum('Aylar'), et: 'Sınıflar · bu ay', buyuk: null, ek: h('div', { class: 'pn-sinif' }, ex.map(function (r, i) {
         return h('div', { class: 'pn-sn' }, h('div', { class: 'satir' }, h('span', null, h('i', { class: 'pn-kare s' + i }), String(r[1])), h('span', { class: 'num muted' }, kisa((r[3] || 0) + (r[4] || 0)) + ' / ' + kisa(r[2]))),
           cubuk({ h: r[3], p: r[4], b: r[2], ince: true }) || h('div', { class: 'pn-alt' }, 'bütçe yok'));
       })) });
@@ -537,6 +565,17 @@
         seg.replaceChildren.apply(seg, [['ay', 'Bu ay'], ['yil', 'Yıl başından']].map(function (x) { return h('button', { class: mod.cari === x[0] ? 'on' : '', onclick: function () { mod.cari = x[0]; ciz2(); } }, x[1]); }));
         var L = cariSatirlari(n, mod.cari), top = L.filter(function (r) { return r.top; })[0], C = L.filter(function (r) { return !r.top; });
         C.sort(function (a, b) { return HUK_SIRA[a.s] - HUK_SIRA[b.s] || b.oran - a.oran || (b.h || 0) - (a.h || 0); });
+        // 2.25 (sahip 16.12): başlığa dokununca sıralar (ad, bütçe kullanımı, kalan, harcanan, bütçe); üçüncü dokunuş hükme göre ilk sıraya döner
+        var ks = mod.csir, kv = { ad: null, oran: function (r) { return r.b > 0 ? r.oran : null; }, kalan: function (r) { return sayi(r.b) && r.b > 0 ? r.b - (r.h || 0) - (r.p || 0) : null; }, har: function (r) { return (r.h || 0) + (r.p || 0); }, bt: function (r) { return r.b > 0 ? r.b : null; } };
+        if (ks) C.sort(function (a, b) {
+          if (ks.k === 'ad') return String(a.ad).localeCompare(String(b.ad), 'tr') * ks.y;
+          var x = kv[ks.k](a), z = kv[ks.k](b); if ((x == null) !== (z == null)) return x == null ? 1 : -1; return x == null ? 0 : (x - z) * ks.y;
+        });
+        var bas = function (k, ad, sinif) {
+          var on = ks && ks.k === k, y0 = k === 'ad' || k === 'kalan' ? 1 : -1;
+          return h('button', { class: 'pn-sir' + (on ? ' on' : '') + (sinif ? ' ' + sinif : ''), 'aria-sort': on ? (ks.y > 0 ? 'ascending' : 'descending') : null, onclick: function () { mod.csir = !on ? { k: k, y: y0 } : ks.y === y0 ? { k: k, y: -y0 } : null; ciz2(); } },
+            ad, h('span', { class: 'rp-ok', 'aria-hidden': 'true' }, on ? (ks.y > 0 ? '▲' : '▼') : '↕'));
+        };
         var sat = function (r) {
           var kalan = sayi(r.b) && r.b > 0 ? r.b - (r.h || 0) - (r.p || 0) : null;
           var el = h(r.top ? 'div' : 'button', { class: 'pn-cs' + (r.top ? ' pn-top' : ''), onclick: r.top ? null : function () { cariAc(r.ad); } },
@@ -547,7 +586,7 @@
             h('span', { class: 'sag num muted pn-cs-g' }, tl((r.h || 0) + (r.p || 0))), h('span', { class: 'sag num muted pn-cs-g' }, r.b > 0 ? tl(r.b) : ''));
           return el;
         };
-        doldur(govde, h('div', { class: 'pn-cs pn-cs-bas' }, h('span', null, 'Cari'), h('span', null, 'Hüküm'), h('span', null, 'Bütçe kullanımı'), h('span', { class: 'sag' }, 'Kalan'), h('span', { class: 'sag pn-cs-g' }, 'Harcanan'), h('span', { class: 'sag pn-cs-g' }, 'Bütçe')),
+        doldur(govde, h('div', { class: 'pn-cs pn-cs-bas' }, bas('ad', 'Cari'), h('span', null, 'Hüküm'), bas('oran', 'Bütçe kullanımı'), bas('kalan', 'Kalan', 'sag'), bas('har', 'Harcanan', 'sag pn-cs-g'), bas('bt', 'Bütçe', 'sag pn-cs-g')),
           top ? sat(top) : null, h('div', { class: 'pn-tablo' }, C.map(sat)));
       }
       ciz2();
@@ -673,28 +712,11 @@
 
     // 2.21: rapor ekranları (rapor-ekran.js) bu parçalarla çizer
     var kit = { h: h, sv: sv, P: P, AY: AY, HUK: HUK, NAKDE: NAKDE, SINIF_RENK: SINIF_RENK, KR: KR, sayi: sayi, tl: tl, tlIsaret: tlIsaret, kisa: kisa, yuzde: yuzde, miktar: miktar, gunAy: gunAy, tarihTam: tarihTam,
-      gunSonra: gunSonra, yas: yas, temizMetin: temizMetin, kademeAd: kademeAd, yuvarla: yuvarla, doldur: doldur, panel: panel, rozet: rozet, kilitNot: kilitNot, kpi: kpi, cubuk: cubuk, grafik: grafik,
+      gunSonra: gunSonra, yas: yas, temizMetin: temizMetin, kademeAd: kademeAd, yuvarla: yuvarla, doldur: doldur, panel: panel, rozet: rozet, kilitNot: kilitNot, kpi: kpi, cubuk: cubuk, grafik: grafik, bolum: bolum, gitBolum: gitBolum, tik: tik,
       ipGoster: ipGoster, ipGizle: ipGizle, odakIp: odakIp, kolonlar: kolonlar, mini: mini, cekmece: cekmece, csvIndir: csvIndir, nakitCiz: function (kutu, w, U, b) { nakitCiz(kutu, w, U, b); },
       kurum: kurum, izin: izin, ac: ac, getirP: getirP, rGecerli: rGecerli, gecerli: gecerli, getir: getir, kilitDugme: kilitDugme, ustKur: ustKur, sonra: sonra, ro: function (r) { ro.push(r); }, temizle: temizle };
     var RE = kok.MizanRaporEkran ? kok.MizanRaporEkran(K, kit) : null;
     return { ekran: ekran, kopyaYukle: kopyaYukle, birak: temizle, temizle: function () { P.tam = P.acik = P.satir = P.r = P.y = null; S.kurumG = null; temizle(); }, zarfAc: zarfAc,
-      raporVar: function (ad) { return ad === 'bugun' || ad === 'nereye' || raporEkrani(ad); }, ekranlar: function () { return RE ? RE.liste() : []; }, kisaAd: kisaAd, grupBul: grupBul,
-      baslik: baslik, baslikHazirla: baslikHazirla };
-    /** 2.22: Tümü listesinde ekranın ilk rakamı (ekranın ilk kutusundaki değerin aynısı); veri yoksa null. */
-    function baslik(ad) {
-      try {
-        if (ad !== 'bugun' && ad !== 'nereye') return RE ? RE.baslik(ad) : null;
-        var g = gecerli(); if (!g) return null;
-        if (ad === 'bugun') { var b = g.T.b || {}; if (!(hv(b.cc, 3) > 0)) return null; return { e: 'Bu ay bütçeden kalan', d: tl(hv(b.cc, 6)), kirmizi: hv(b.cc, 6) < 0 }; }
-        var a = d_(g.T.n || {}, 13); return sayi(a) ? { e: 'Bu ay bütçesini aşan', d: a > 0 ? a + ' cari' : 'yok', kirmizi: a > 0 } : null;
-      } catch (e) { return null; }
-    }
-    /** Tümü açılınca eksik parçaları (Bugün görüntüsü, rapor takımı) bir kez ister; geldiğinde fn çağrılır. */
-    function baslikHazirla(fn) {
-      var is = [];
-      if (!gecerli()) is.push(getir(false).catch(function () { return null; }));
-      if (!rGecerli('r')) is.push(getirP('r').catch(function () { return null; }));
-      if (is.length) Promise.all(is).then(fn);
-    }
+      raporVar: function (ad) { return ad === 'bugun' || ad === 'nereye' || raporEkrani(ad); }, ekranlar: function () { return RE ? RE.liste() : []; }, kisaAd: kisaAd, grupBul: grupBul };
   };
 })(window);

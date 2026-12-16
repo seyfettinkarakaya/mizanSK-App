@@ -1,9 +1,9 @@
-/* MizanSK Pano · Cep 2.22 (telefonda rapor odaklı düzen: Şelale ile açılır, altta rapor grupları ve Tümü, tek satır başlık, yapışık sekmeler, İşler yan işlev)
+/* MizanSK Pano · Cep 2.25 (alt çubuk ve yan menü şelalenin kademeleri, sayfa içi sekmeler, dokununca ayrıntı, sıralanan tablolar) · 2.22 (telefonda rapor odaklı düzen: Şelale ile açılır, tek satır başlık, yapışık sekmeler, İşler yan işlev)
  * · 2.21 (sunucu 3.79, K-463: bütün raporlar; yan menüde gruplar) · 2.20 (sunucu 3.78, K-462). Önce bilgisayar (≥1100 px: yan menü, 4'lü şerit, iki sütun), sonra telefon (tek sütun, önemli üstte).
  * Erişilebilirlik: yazı ≥15 px, dokunma hedefi ≥48 px, ana metin ≥7:1. Renkler: sınıflar #338ced / #e76624 / #00a888 (koyu zeminde renk körlüğü denetiminden geçti);
  * durum ✓ yeşil, ◆ sarı, ▲ kırmızı (yazıda #FF8A8A), ○ gri; durum rengi seri rengi olarak kullanılmaz. Satır içi stil yok (CSP). */
 
-/* ---------------------------------------------------------------- gezinti: telefonda alt çubuk (ilk dört rapor grubu ve Tümü; 2.22), bilgisayarda gruplu yan menü */
+/* ---------------------------------------------------------------- gezinti: telefonda alt çubuk (2.25: dokuz kademe grubu, yana kayar), bilgisayarda gruplu yan menü */
 .nav-grup{display:none}
 .nav button:not(.nav-g){display:none}
 @media (min-width:640px){#app.pn-mod{max-width:1040px}}
@@ -398,17 +398,6 @@ button.rp-y{min-height:48px;cursor:pointer}
 .pn-is-m{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .pn-is-m b{font-size:18px}
 .pn-is-m span{font-size:15px;color:var(--muted)}
-/* Tümü */
-.tm{max-width:760px}
-.tm-g h2{font-size:15px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin:18px 4px 8px}
-.tm-g:first-of-type h2{margin-top:4px}
-.tm-sat{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 14px;margin-bottom:6px;background:var(--panel);border:0;border-radius:14px;color:var(--text);text-align:left;cursor:pointer}
-@media (hover:hover){.tm-sat:hover{background:var(--panel2)}}
-.tm-ad{font-size:17px;font-weight:700;flex:1 1 auto;min-width:0}
-.tm-ad small{margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tm-d{display:inline-flex;align-items:center;gap:4px;font-size:16px;text-align:right;white-space:nowrap}
-.tm-d.tm-k{color:var(--muted2);font-size:15px}
-.tm-ok{color:var(--muted);font-size:22px;line-height:1}
 /* Şelale: kademe kademe akış; soldaki ray kademeleri birbirine bağlar */
 .sl-akis{display:flex;flex-direction:column}
 .sl-adim{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 8px 10px 0;background:none;border:0;border-radius:12px;color:var(--text);text-align:left;font:inherit;cursor:pointer}
@@ -452,3 +441,43 @@ button.rp-y{min-height:48px;cursor:pointer}
 .krc .pn-c-p{background:var(--kr);opacity:.4}
 .sg-sat.kr1 .sg-c,.sg-sat.kr2 .sg-c,.sg-sat.kr3 .sg-c,.sg-sat.kr4 .sg-c,.sg-sat.kr5 .sg-c,.sg-sat.kr6 .sg-c,.sg-sat.kr7 .sg-c{background:var(--kr)}
 .rp-mt tbody tr.kr>th{box-shadow:inset 4px 0 0 var(--kr),1px 0 0 var(--line);padding-left:14px}
+
+/* 2.25 kademe gezintisi (sahip 16.12): alt çubuk şelalenin kademeleri, her biri kendi renginde numarayla; dokuz düğme sığmaz, çubuk yana kayar.
+ * Yazı renkli değil (kontrast): renk numaranın zemininde, yanan düğmenin üst çizgisinde ve sekmenin alt çizgisinde. Bilgisayarda yan menünün grup başlığında numara. */
+.nav-no{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:var(--kr,var(--panel2));color:#0B0F14;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
+@media (max-width:1099px){
+  .nav{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+  .nav::-webkit-scrollbar{display:none}
+  .nav button.nav-g{flex:1 0 74px;position:relative;gap:3px}
+  .nav button.nav-g.kr.on{color:var(--text)}
+  .nav button.nav-g.on::before{content:'';position:absolute;top:0;left:14px;right:14px;height:3px;border-radius:0 0 3px 3px;background:var(--kr,var(--acc))}
+  .nav button.nav-g.on .nav-no{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--kr)}
+  .pn-sekme.kr button.on{border-bottom-color:var(--kr)}
+  .pn-panel{scroll-margin-top:60px}
+}
+@media (min-width:1100px){
+  .nav-grup{display:flex;align-items:center;gap:8px}
+  .nav-grup .nav-no{width:26px;height:26px}
+  .pn-sekme.pn-sekme-ic{display:flex;gap:4px;margin:0 0 16px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}
+  .pn-sekme-ic button{flex:none;min-height:48px;padding:0 14px;background:none;border:0;border-bottom:3px solid transparent;color:var(--muted);font-size:17px;font-weight:600;white-space:nowrap;cursor:pointer}
+  .pn-sekme-ic button.on{color:var(--text);border-bottom-color:var(--kr,var(--acc))}
+  .pn-panel{scroll-margin-top:16px}
+}
+/* 2.25 dokununca ayrıntı: satır, kutu ve liste öğesi; inilen bölüm bir an çerçevelenir */
+.pn-tik,.rp-mt tr.rp-tik{cursor:pointer}
+.pn-tik:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (hover:hover){.pn-tik:hover,.rp-mt tr.rp-tik:hover>th,.rp-mt tr.rp-tik:hover>td{background:var(--panel2)}}
+.pn-vurgu{box-shadow:0 0 0 2px var(--acc);transition:box-shadow .3s}
+.rp-hrk{margin-left:10px;font-size:15px}
+.rp-seyir{display:block;margin-left:auto}
+/* 2.25 sıralama: tablo başlığına dokununca (▲ küçükten büyüğe, ▼ büyükten küçüğe; üçüncü dokunuş ilk sıra) */
+.rp-sir,.pn-sir{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0;background:none;border:0;font:inherit;color:inherit;cursor:pointer;white-space:nowrap}
+.rp-mt thead th.sag .rp-sir,.pn-sir.sag{justify-content:flex-end;width:100%}
+.rp-ok{font-size:15px;color:var(--muted2)}
+.rp-sir.on,.pn-sir.on{color:var(--text)}
+.rp-sir.on .rp-ok,.pn-sir.on .rp-ok{color:var(--acc)}
+@media (hover:none){.rp-sir:not(.on) .rp-ok,.pn-sir:not(.on) .rp-ok{display:none}}
+@media (hover:hover){.rp-sir:not(.on) .rp-ok,.pn-sir:not(.on) .rp-ok{opacity:.45}.rp-sir:hover,.pn-sir:hover{color:var(--text)}}
+@media print{.rp-ok{display:none}.pn-sekme-ic{display:none!important}}
+.rp-mt thead th.rp-th-sir{padding-top:0;padding-bottom:0}
+.rp-sir,.pn-sir{min-height:48px}
