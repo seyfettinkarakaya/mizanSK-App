@@ -347,6 +347,11 @@
       return h('div', null, kademePanel(H), B.panel('genis', 'Kademeler ay ay', 'bin TL', [matris({ bas: ['', 'Gerçekleşen', 'Ödeme', 'Kart', 'Aktarım', 'Diğer', 'Plan', 'Bütçe'].concat(ayBas(H)), sat: L, etiket: 'Kademeler ay ay', sinif: 'rp-genis rp-sik' }),
         h('div', { class: 'pn-not' }, 'Gerçekleşen, ödeme türüne göre ayrılır: ödeme (banka), kart, aktarım ve diğer. Gider eksi. Aylar en yeniden eskiye; gelecek aylar yazılı plandır.' + (H.acik ? ' Gelir, Arınma ve toplamlar maaşı ele verdiği için kapalı.' : ''))]));
     }
+    /** Etiket tablosu (M.etiketAy): başlık ve satırlar; Masraf › Aylar ve 2.26'dan Hasene › Ay ay. Gider artı; geçen yıl sütunu geçen yılın aynı ayları. */
+    function etiketBas(H) { return ['', 'Toplam', 'Geçen yıl', 'Fark', 'Ay ort.'].concat(ayBas(H).slice(0, H.a)); }
+    function etiketSatirlari(H, kad, esik) {
+      return M.etiketAy(H, kad, esik).map(function (x) { return { ad: x.ad, tip: x.tip === 'etiket' ? 'etiket' : x.tip, tikla: x.cari && x.tip === 'cari' ? function () { cariAc(x.cari); } : null, d: [bin(x.ger), H.yVar ? bin(x.gy) : '…', H.yVar ? yz(x.fk, true) : '', bin(x.ort)].concat(aySira(H, x.m).slice(0, H.a).map(bin)), tam: [x.ger, x.gy, null, x.ort].concat(aySira(H, x.m).slice(0, H.a)) }; });
+    }
     /** Masraf › Aylar'ın ay ay tablosu (Masraf, Etiket, Ötekiler). */
     function ayAyPanel(H) {
       var kip = durum.aylar === 'etiket' || durum.aylar === 'oteki' ? durum.aylar : 'masraf', gov = h('div'), sgK = h('div');
@@ -354,7 +359,7 @@
         sgK.replaceChildren(seg([['masraf', 'Masraf'], ['etiket', 'Etiket'], ['oteki', 'Ötekiler']], kip, function (k) { kip = durum.aylar = k; tabloCiz(); }));
         var bas = ['', 'Toplam', 'Ay ort.'].concat(ayBas(H)), L;
         if (kip === 'masraf') L = M.masrafAy(H).map(function (x) { return { ad: x.ad, tip: x.tip, alt: x.tip === 'cari' && x.bt > 0 ? 'bütçe ' + kisa(x.bt) : '', tikla: x.cari ? function () { cariAc(x.cari); } : null, d: [bin(x.ger), bin(x.ort)].concat(aySira(H, x.m).map(bin)), tam: [x.ger, x.ort].concat(aySira(H, x.m)) }; });
-        else if (kip === 'etiket') { bas = ['', 'Toplam', 'Geçen yıl', 'Fark', 'Ay ort.'].concat(ayBas(H).slice(0, H.a)); L = M.etiketAy(H).map(function (x) { return { ad: x.ad, tip: x.tip === 'etiket' ? 'etiket' : x.tip, tikla: x.cari && x.tip === 'cari' ? function () { cariAc(x.cari); } : null, d: [bin(x.ger), H.yVar ? bin(x.gy) : '…', H.yVar ? yz(x.fk, true) : '', bin(x.ort)].concat(aySira(H, x.m).slice(0, H.a).map(bin)), tam: [x.ger, x.gy, null, x.ort].concat(aySira(H, x.m).slice(0, H.a)) }; }); }
+        else if (kip === 'etiket') { bas = etiketBas(H); L = etiketSatirlari(H); }
         else { bas = ['', 'Toplam', 'Geçen yıl', 'Pay', 'Fark', 'Ay ort.'].concat(ayBas(H).slice(0, H.a)); L = M.oteki(H).map(function (x) { return { ad: x.ad, tip: x.tip, d: [bin(x.ger), H.yVar || x.tip !== 'kademe' ? bin(x.gy) : '…', sayi(x.pay) ? yz(x.pay) : '', yz(x.fk, true), bin(x.ort)].concat(aySira(H, x.m).slice(0, H.a).map(bin)), tam: [x.ger, x.gy, null, null, x.ort].concat(aySira(H, x.m).slice(0, H.a)) }; }); }
         B.doldur(gov, L.length ? matris({ bas: bas, sat: L, etiket: 'Ay ay tablo', sinif: 'rp-genis' }) : h('div', { class: 'pn-bos' }, 'Bu yıl satır yok'),
           h('div', { class: 'pn-not' }, kip === 'masraf' ? 'Masraf kademesi sınıf ve cari; gider artı. Aylar en yeniden eskiye; gelecek aylar yazılı plandır. Ay ortalaması süren ayı saymaz. Cariye tıklayınca ayrıntısı açılır.'
@@ -368,6 +373,7 @@
 
     // ================================================================ 2.25: kademe sekmeleri (Gelir, Arınma, Vecibe, Masraf, Hasene): ay ay ve yıl yıl
     var KADEME_AY = { 1: 'gelirAy', 2: 'arinmaAy', 3: 'vecibeAy', 4: 'aylar', 5: 'haseneAy' }, KADEME_YIL = { 1: 'gelirYil', 2: 'arinmaYil', 3: 'vecibeYil', 4: 'yillar', 5: 'haseneYil' };
+    var KADEME_ETIKET = { 5: 1 };   // 2.26: Ay ay'daki Cari cari tablosunda Etiket görünümü olan kademeler
     /** Şifresizde (ve kurumda izinsiz) Gelir ve Arınma kapalıdır: gelir maaşı, arınma gelirin oranını ele verir. */
     function kademeKapali(H, kod) {
       if (!H.acik || (kod !== 1 && kod !== 2)) return null;
@@ -392,8 +398,20 @@
       B.kolonlar(kutu, { H: genis() ? 300 : 220, veri: veri, renk: [KR[kod]], cizgi: pay ? pay / 1000 : null, etiket: function (i) { return i === H.a - 1 && veri[i].top ? Math.round(veri[i].top).toLocaleString('tr-TR') : null; } });
       var pAy = B.panel('kay', 'Ay ay · ' + H.yil, 'bin TL · * sürüyor · · plan', [kutu, pay ? h('div', { class: 'pn-lejant' }, h('span', null, h('i', { class: 'pn-lj-kesik' }), 'aylık bütçe payı ' + kisa(pay))) : null]);
       var sat = L.map(function (r) { return { ad: r.ad, tip: r.tip, alt: r.tip === 'cari' && r.bt > 0 ? 'bütçe ' + kisa(r.bt) : '', tikla: r.cari ? function () { cariAc(r.cari); } : null, d: [bin(r.ger * f), bin(r.ort * f)].concat(aySira(H, r.m).map(function (v) { return bin(v * f); })), tam: [r.ger * f, r.ort * f].concat(aySira(H, r.m).map(function (v) { return v * f; })) }; });
-      var pC = B.panel('genis', 'Cari cari', 'bin TL', [L.length > 1 ? matris({ bas: ['', 'Toplam', 'Ay ort.'].concat(ayBas(H)), sat: sat, etiket: ad + ' cari cari', sinif: 'rp-genis' }) : h('div', { class: 'pn-bos' }, 'Bu yıl satır yok'),
-        h('div', { class: 'pn-not' }, (kod === 1 ? 'Gelir artı. ' : kod === 6 ? 'Birikime, krediye ve kişilere giden artı; geri gelen eksi. ' : 'Gider artı. ') + 'Aylar en yeniden eskiye; gelecek aylar yazılı plandır. Ay ortalaması süren ayı saymaz. Cariye dokununca ayrıntısı açılır.' + (kod === 6 && H.acik ? ' Maaşa bağlı satırlar (BES kesintisi gibi) kapalı.' : ''))]);
+      var cariTablo = function () { return L.length > 1 ? matris({ bas: ['', 'Toplam', 'Ay ort.'].concat(ayBas(H)), sat: sat, etiket: ad + ' cari cari', sinif: 'rp-genis' }) : h('div', { class: 'pn-bos' }, 'Bu yıl satır yok'); };
+      var notC = h('div', { class: 'pn-not' }, (kod === 1 ? 'Gelir artı. ' : kod === 6 ? 'Birikime, krediye ve kişilere giden artı; geri gelen eksi. ' : 'Gider artı. ') + (KADEME_ETIKET[kod] ? 'Bin TL. ' : '') + 'Aylar en yeniden eskiye; gelecek aylar yazılı plandır. Ay ortalaması süren ayı saymaz. Cariye dokununca ayrıntısı açılır.' + (kod === 6 && H.acik ? ' Maaşa bağlı satırlar (BES kesintisi gibi) kapalı.' : ''));
+      var pC;
+      if (KADEME_ETIKET[kod]) {   // 2.26: Hasene'de Cari | Etiket (carinin Etiket-1 kırılımı; eşik yok: etiketi az dolu cari de gelir)
+        var anT = 'ke' + kod, kipT = durum[anT] === 'etiket' ? 'etiket' : 'cari', govT = h('div'), sgT = h('div');
+        var tCiz = function () {
+          sgT.replaceChildren(seg([['cari', 'Cari'], ['etiket', 'Etiket']], kipT, function (k) { kipT = durum[anT] = k; tCiz(); }));
+          if (kipT === 'cari') { B.doldur(govT, cariTablo(), notC); return; }
+          var ES = etiketSatirlari(H, kad, 0);
+          B.doldur(govT, ES.length ? matris({ bas: etiketBas(H), sat: ES, etiket: ad + ' etiket etiket', sinif: 'rp-genis' }) : h('div', { class: 'pn-bos' }, 'Bu yıl etiketli satır yok'),
+            h('div', { class: 'pn-not' }, 'Gider artı, bin TL, gerçekleşen. Her carinin en büyük yedi etiketi (Etiket-1), kalanı ve etiketsiz kısmı “diğer”. Geçen yıl sütunu geçen yılın aynı aylarıdır. Cariye dokununca ayrıntısı açılır.'));
+        };
+        tCiz(); pC = B.panel('genis', 'Cari cari', sgT, govT);
+      } else pC = B.panel('genis', 'Cari cari', 'bin TL', [cariTablo(), notC]);
       return h('div', null, serit, ust || null, h('div', { class: 'pn-iki' }, h('div', { class: 'pn-yigin' }, pAy), h('div', { class: 'pn-yigin' }, pC)));
     }
     /** Kademe › Yıl yıl: bu yıl ↔ geçen yıl, yıl sonu, dolar ve altın karşılığı; son on yıl grafiği (TL, dolar, altın) ve cari cari yıl yıl. */

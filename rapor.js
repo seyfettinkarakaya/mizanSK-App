@@ -92,16 +92,20 @@
     out.forEach(function (x) { x.bt = x.bt; });
     return out;
   }
-  /** EtiketD: etiketlerinin en az yarısı (tutarca) dolu masraf carileri; carinin en büyük yedi Etiket-1'i, kalanı "diğer". Gider artı; geçen yılın aynı ayları. */
-  function etiketAy(H) {
+  /**
+   * EtiketD: kademenin (varsayılan Masraf) etiketli carileri; carinin en büyük yedi Etiket-1'i, kalanı ve etiketsiz kısmı "diğer". Gider artı; geçen yılın aynı ayları.
+   * kad: kademe adı ('4 Masraf', '5 Hasene' …). esik: carinin tutarca etiketli payı en az bu kadar olmalı (varsayılan 0,5; 0 = en az bir etiketli satırı olan her cari).
+   */
+  function etiketAy(H, kad, esik) {
     var I = H.I, K = I['Kademe'], C = I['Cari'], E = I['Etiket-1'], D = I['Durum'], T = I['Tutar'], S = I['Sınıf'];
-    var L = H.bu.filter(function (r) { return r[K] === '4 Masraf' && r[D] === 'gerçekleşen'; }), O = H.once.filter(function (r) { return r[K] === '4 Masraf' && r[D] === 'gerçekleşen' && ay(H, r) <= H.a; });
+    kad = kad || '4 Masraf'; esik = sayi(esik) ? esik : 0.5;
+    var L = H.bu.filter(function (r) { return r[K] === kad && r[D] === 'gerçekleşen'; }), O = H.once.filter(function (r) { return r[K] === kad && r[D] === 'gerçekleşen' && ay(H, r) <= H.a; });
     var cu = tekil(L.filter(function (r) { return r[E] !== ''; }).map(function (r) { return r[C]; })).filter(function (c) {
       var t = topla(L, function (r) { return r[C] === c ? n(r[T]) : 0; }), e = topla(L, function (r) { return r[C] === c && r[E] !== '' ? n(r[T]) : 0; });
-      return t !== 0 && e / t >= 0.5;
+      return t !== 0 && e / t >= esik;
     });
-    var bt = {}; H.bu.forEach(function (r) { if (r[K] === '4 Masraf' && r[D] === 'bütçe') bt[r[C]] = (bt[r[C]] || 0) + n(r[T]); });
-    var sinifOf = function (c) { var r = H.bu.filter(function (x) { return x[K] === '4 Masraf' && x[C] === c; })[0]; return r ? r[S] : ''; };
+    var bt = {}; H.bu.forEach(function (r) { if (r[K] === kad && r[D] === 'bütçe') bt[r[C]] = (bt[r[C]] || 0) + n(r[T]); });
+    var sinifOf = function (c) { var r = H.bu.filter(function (x) { return x[K] === kad && x[C] === c; })[0]; return r ? r[S] : ''; };
     cu.sort(function (a, b) { return tr(sinifOf(a), sinifOf(b)) || (bt[b] || 0) - (bt[a] || 0) || topla(L, function (r) { return r[C] === a ? n(r[T]) : 0; }) - topla(L, function (r) { return r[C] === b ? n(r[T]) : 0; }); });
     var blok = function (LL, OO) { var d = ayDizi(H, LL, -1); d.gy = -topla(OO, function (r) { return n(r[T]); }); d.fk = d.gy === 0 || d.ger === 0 || Math.abs(d.ger / d.gy - 1) > 5 ? null : d.ger / d.gy - 1; return d; };
     var out = [], tum = [], tumO = [];
