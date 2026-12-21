@@ -251,6 +251,7 @@ button.rp-ad:hover{color:var(--acc);text-decoration-color:var(--acc)}
 .rp-sik .rp-mt{font-size:15px}.rp-sik .rp-mt th,.rp-sik .rp-mt td{padding:7px 8px}.rp-sik .rp-mt tbody th{min-width:104px}
 .rp-kilit{color:var(--muted2);white-space:normal}
 .rp-kilit .ic{vertical-align:-3px}
+.rp-kilit-i{position:sticky;left:var(--rp-ad,0px);display:inline-block}
 .rp-gri{color:var(--muted2)}
 .rp-not{display:block;min-width:220px;max-width:420px;white-space:normal;color:var(--muted2);font-size:15px}
 .rp-b27 td:last-child{white-space:normal}
