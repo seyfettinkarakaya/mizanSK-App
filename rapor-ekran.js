@@ -679,7 +679,7 @@
         H.acik ? h('div', { class: 'pn-not' }, 'Vadesiz TL hesaplar tek satırda: maaşın yattığı hesabın bakiyesi maaşı ele verir; hesap hesap ' + (B.kurum() ? 'telefondan onayla' : 'şifreyle') + ' görünür.') : null]);
       return h('div', null, serit, h('div', { class: 'pn-iki' }, h('div', { class: 'pn-yigin' }, pSey), h('div', { class: 'pn-yigin' }, pDag)), pTab);
     }
-    // ================================================================ Katmanlar (2.28; sunucu 3.87 katman modeli `km`; sahibin 21.12.2026 kararı: ekran ve uyarılar)
+    // ================================================================ Katmanlar (2.29; sunucu 3.87 katman modeli `km`; sahibin 21.12.2026 kararı: ekran ve uyarılar)
     function katman(H) {
       var km = H.R.km; if (!km || !km.katman) return B.panel('km', 'Katmanlar', null, h('div', { class: 'pn-bos' }, 'Katman verisi henüz gelmedi (sunucu 3.87 sonrası ilk özetle gelir).'));
       var AYU = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], KT = ['Kısa', 'Orta', 'Uzun', 'Mülk'], KRK = { 'Kısa': KR[6], 'Orta': KR[7], 'Uzun': KR[1], 'Mülk': KR[4] }, isoAy = function (t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || '')); return m ? Number(m[3]) + ' ' + AY[Number(m[2]) - 1] + ' ' + m[1] : ''; };
@@ -709,7 +709,7 @@
         h('div', { class: 'pn-not' }, 'Gelir artığı ve prim sayılmadan, yalnız bugünkü Kısa katman ve yazılı planlarla. Kalan eksiye inerse ödeme gününe dek Kısa’yı doldurmak gerekir.')]) : null;
       return h('div', null, serit, h('div', { class: 'pn-iki' }, h('div', { class: 'pn-yigin' }, pKat, pMulk), h('div', { class: 'pn-yigin' }, pKisa, pKopru)));
     }
-    /** 2.28: oran ölçeği (0 … ust): dolgu bugünkü değer, çentikler hedef ya da sınır. buyuk: panel içinde etiketli. */
+    /** 2.29: oran ölçeği (0 … ust): dolgu bugünkü değer, çentikler hedef ya da sınır. buyuk: panel içinde etiketli. */
     function olcek(v, cent, ust, renk, buyuk) {
       if (!sayi(v)) return null;
       var olc = function (x) { return Math.max(0, Math.min(1, x / ust)) * 100; }, c = h('div', { class: 'km-olcek' + (buyuk ? ' km-buyuk' : '') }), d = h('i', { class: 'km-dolu km-' + (renk || 'tp') });
