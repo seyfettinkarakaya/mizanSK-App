@@ -14,7 +14,7 @@
     ['Vecibe', [['hak', 'Zekat'], ['vecibeAy', 'Ay ay'], ['vecibeYil', 'Yıl yıl']], 3],
     ['Masraf', [['nereye', 'Bu ay'], ['aylar', 'Aylar'], ['cari', 'Cariler'], ['yillar', 'Yıllar'], ['butce27', 'Bütçe 2027']], 4],
     ['Hasene', [['haseneAy', 'Ay ay'], ['haseneYil', 'Yıl yıl']], 5],
-    ['Mali', [['varlik', 'Varlık'], ['nakit', 'Nakit'], ['yatirim', 'Yatırım'], ['bes', 'BES'], ['kisiler', 'Kişiler'], ['maliAy', 'Ay ay']], 6],
+    ['Mali', [['varlik', 'Varlık'], ['katman', 'Katmanlar'], ['nakit', 'Nakit'], ['yatirim', 'Yatırım'], ['bes', 'BES'], ['kisiler', 'Kişiler'], ['maliAy', 'Ay ay']], 6],
     ['Mülk', [['mulk', 'Mülkler']], 7],
     ['Diğer', [['projeler', 'Projeler'], ['soru', 'Sorular'], ['oneri', 'Öneriler'], ['islem', 'İşlemler']], 0]];
   var ISLER = { soru: 1, oneri: 1, islem: 1 };
@@ -668,6 +668,45 @@
         H.acik ? h('div', { class: 'pn-not' }, 'Vadesiz TL hesaplar tek satırda: maaşın yattığı hesabın bakiyesi maaşı ele verir; hesap hesap ' + (B.kurum() ? 'telefondan onayla' : 'şifreyle') + ' görünür.') : null]);
       return h('div', null, serit, h('div', { class: 'pn-iki' }, h('div', { class: 'pn-yigin' }, pSey), h('div', { class: 'pn-yigin' }, pDag)), pTab);
     }
+    // ================================================================ Katmanlar (2.28; sunucu 3.87 katman modeli `km`; sahibin 21.12.2026 kararı: ekran ve uyarılar)
+    function katman(H) {
+      var km = H.R.km; if (!km || !km.katman) return B.panel('km', 'Katmanlar', null, h('div', { class: 'pn-bos' }, 'Katman verisi henüz gelmedi (sunucu 3.87 sonrası ilk özetle gelir).'));
+      var AYU = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], KT = ['Kısa', 'Orta', 'Uzun', 'Mülk'], KRK = { 'Kısa': KR[6], 'Orta': KR[7], 'Uzun': KR[1], 'Mülk': KR[4] }, isoAy = function (t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || '')); return m ? Number(m[3]) + ' ' + AY[Number(m[2]) - 1] + ' ' + m[1] : ''; };
+      var yzd = function (v) { return sayi(v) ? '%' + (Math.round(v * 1000) / 10).toLocaleString('tr-TR') : '—'; }, ayM = function (v) { return sayi(v) ? v.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' ay' : '—'; };
+      var K0 = km.konut || {}, sn = K0.sonraki, pd = km.pistDurum, pSem = pd === 'kırmızı' ? '▲' : pd === 'sarı' ? '◆' : pd ? '✓' : '';
+      var serit = h('div', { class: 'pn-serit' },
+        B.kpi({ git: bolum('Kısa katman hedefi'), et: 'Kısa · net', buyuk: tl(km.kisaNet), alt1: 'hedef ' + tl(km.kisa.hedef) + ' · ödenmemiş ekstre düşülmüş', rozet: sayi(km.kisa.doluluk) ? [km.kisa.doluluk >= 1 ? '✓' : '◆', 'hedefe göre ' + yzd(km.kisa.doluluk)] : null, ek: olcek(km.kisa.doluluk, [{ v: 1, ad: 'hedef' }], 1.25, km.kisa.doluluk >= 1 ? 'tp' : 'sari') }),
+        B.kpi({ git: bolum('Kısa katman hedefi'), et: 'Pist ayı', buyuk: ayM(km.pist), kirmizi: pd === 'kırmızı', alt1: 'Kısa + Orta’nın %' + Math.round((sayi(km.ortaOran) ? km.ortaOran : 1) * 100) + '’i kaç aylık gideri karşılar', rozet: pSem ? [pSem, 'sarı < ' + km.pistSari + ' · kırmızı < ' + km.pistKirmizi + ' ay'] : null, ek: olcek(km.pist, [{ v: km.pistKirmizi, ad: 'kırmızı' }, { v: km.pistSari, ad: 'sarı' }], 12, pd === 'kırmızı' ? 'kirmizi' : pd === 'sarı' ? 'sari' : 'tp') }),
+        B.kpi({ git: bolum('Mülk payı'), et: 'Mülk payı', buyuk: yzd(K0.pay), alt1: sn ? isoAy(sn.tarih) + ' hedefi ≤ ' + yzd(sn.oran) : 'hedef yok', rozet: sn && sayi(K0.pay) ? (K0.asim ? ['◆', 'hedefe ' + tl(sn.fark) + ' satış'] : ['✓', 'hedefin altında']) : null, ek: olcek(K0.pay, sn ? [{ v: sn.oran, ad: sn.tarih.slice(0, 4) }] : [], 1, K0.asim ? 'sari' : 'tp') }),
+        B.kpi({ git: bolum('Katmanlar'), et: 'Alacak / (Kısa + Orta)', buyuk: yzd(km.alacakOran), kirmizi: !!km.alacakAsim, alt1: 'alacak ' + tl(km.alacak) + ' · sınır ' + yzd(km.alacakSinir), rozet: [km.alacakAsim ? '▲' : '✓', km.alacakAsim ? 'sınır aşıldı: yeni borç verme' : 'sınırın içinde'], ek: olcek(km.alacakOran, [{ v: km.alacakSinir, ad: 'sınır' }], 1, km.alacakAsim ? 'kirmizi' : 'tp') }));
+      var L = KT.map(function (k) { return { ad: k, v: km.katman[k] || 0, alt: yzd(km.pay && km.pay[k]), renk: KRK[k] }; }).concat([{ ad: 'Alacak', v: km.alacak || 0, alt: yzd(km.pay && km.pay.alacak) + ' · yoldaki para', renk: GRI }]);
+      var pKat = B.panel('kat', 'Katmanlar', 'bugünkü değer · servet ' + tl(km.servet), [yatay(L, function (v) { return tl(v); }),
+        h('div', { class: 'pn-not' }, 'Nakde dönüş süresine göre: Kısa hesap, fon, döviz, hesaptaki maden; Orta ziynet; Uzun BES, araç ve satışı bekleyen mülk; Mülk ev ve arsa. Alacak katman değildir, tahsil edilene dek planda sıfır sayılır. Ayrılmış hesaplar (zekat, arınma) girmez. Katmanı sabit>varlik’in Katman sütunu değiştirir.')]);
+      var tekSat = (km.kisa.tek || []).map(function (x) { return { ad: x.aciklama || x.cari, alt: [isoAy(x.tarih), x.aciklama ? x.cari : ''].filter(Boolean).join(' · '), d: [tl(x.tutar)], tam: [x.tutar] }; });
+      var pKisa = B.panel('kisa', 'Kısa katman hedefi', km.kisa.ay + ' ay gider + tek seferlik ödemeler', [
+        yatay([{ ad: 'Net Kısa', v: km.kisaNet, renk: KRK['Kısa'] }, { ad: 'Hedef', v: km.kisa.hedef, renk: GRI }], function (v) { return tl(v); }),
+        matris({ bas: ['', 'Tutar'], sat: [{ ad: km.kisa.ay + ' aylık zorunlu gider', alt: 'ayda ' + tl(km.aylikIleri) + ' (ileriye dönük düzeltmeli)', d: [tl(km.kisa.gider)], tam: [km.kisa.gider] }].concat(tekSat).concat([{ ad: 'Hedef', tip: 'top', d: [tl(km.kisa.hedef)], tam: [km.kisa.hedef] }]), etiket: 'Kısa hedefi' }),
+        h('div', { class: 'pn-not' }, 'Tek seferlik ödeme: bir yıl içinde vadesi gelen büyük açık plan (mülk ve borç carileri). Pist ayı Orta katmanın bir kısmını da sayar.')].concat((km.notlar || []).map(function (t) { return h('div', { class: 'pn-not' }, t); })));
+      var hsat = (K0.hedefler || []).map(function (x) { return { ad: isoAy(x.tarih), d: ['≤ ' + yzd(x.oran), x.fark > 0 ? tl(x.fark) : h('span', { class: 'tp' }, 'hedefte')], tam: [null, x.fark] }; });   // satış: payı o güne dek hedefe indiren
+      var pMulk = B.panel('mulk', 'Mülk payı', 'ev ve arsa ÷ (dört katman + alacak)', [olcek(K0.pay, (K0.hedefler || []).map(function (x) { return { v: x.oran, ad: x.tarih.slice(0, 4) }; }), 1, K0.asim ? 'sari' : 'tp', true),
+        matris({ bas: ['Gün', 'Pay', 'Satış'], sat: [{ ad: 'Bugün', alt: 'ev ve arsa ' + tl(K0.deger), d: [yzd(K0.pay), ''], tam: [null, null] }].concat(hsat), etiket: 'Mülk payı' }),
+        h('div', { class: 'pn-not' }, 'Pay sütunu üst sınırdır. Satış: bedeli başka katmana geçerse payı o günün hedefine indiren mülk satışı. Pay sıradaki hedefi aşarsa ayda bir uyarı gelir.')]);
+      var kr = km.kopru || {}, ksat = [{ ad: 'Bugün · net Kısa', d: ['', tl(km.kisaNet)], tam: [null, km.kisaNet] }].concat((kr.kalemler || []).map(function (x) {
+        var t = x.tur === 'tahsilat' ? x.tutar : -x.tutar; return { ad: x.aciklama || x.cari, alt: [x.gecikmis ? 'vadesi geçti' : isoAy(x.tarih), x.aciklama ? x.cari : (x.tur === 'tahsilat' ? 'tahsilat' : 'ödeme')].filter(Boolean).join(' · '), d: [h('span', { class: t < 0 ? 'kirmizi' : 'tp' }, B.tlIsaret(t)), h('span', { class: x.bakiye < 0 ? 'kirmizi' : '' }, tl(x.bakiye))], tam: [t, x.bakiye] };
+      }));
+      var kAy = /^(\d{4})-(\d{2})/.exec(kr.son || ''), pKopru = kAy ? B.panel('kopru', AYU[Number(kAy[2]) - 1] + ' köprüsü', 'net Kısa + beklenen tahsilat − tek seferlik ödemeler', [matris({ bas: ['', 'Tutar', 'Kalan'], sat: ksat, etiket: 'Köprü' }),
+        h('div', { class: 'pn-not' }, 'Gelir artığı ve prim sayılmadan, yalnız bugünkü Kısa katman ve yazılı planlarla. Kalan eksiye inerse ödeme gününe dek Kısa’yı doldurmak gerekir.')]) : null;
+      return h('div', null, serit, h('div', { class: 'pn-iki' }, h('div', { class: 'pn-yigin' }, pKat, pMulk), h('div', { class: 'pn-yigin' }, pKisa, pKopru)));
+    }
+    /** 2.28: oran ölçeği (0 … ust): dolgu bugünkü değer, çentikler hedef ya da sınır. buyuk: panel içinde etiketli. */
+    function olcek(v, cent, ust, renk, buyuk) {
+      if (!sayi(v)) return null;
+      var olc = function (x) { return Math.max(0, Math.min(1, x / ust)) * 100; }, c = h('div', { class: 'km-olcek' + (buyuk ? ' km-buyuk' : '') }), d = h('i', { class: 'km-dolu km-' + (renk || 'tp') });
+      d.style.width = olc(v) + '%'; c.appendChild(d);
+      cent.forEach(function (x, i) { if (!sayi(x.v)) return; var e = h('b', { class: 'km-cent' + (i % 2 ? ' km-alt' : '') }, buyuk ? h('span', null, x.ad + ' ≤ %' + Math.round(x.v * 100)) : null); e.style.left = 'calc(' + olc(x.v) + '% - 1px)'; c.appendChild(e); });
+      c.setAttribute('role', 'img'); c.setAttribute('aria-label', '%' + Math.round(v * 100) + cent.map(function (x) { return ', ' + x.ad + ' %' + Math.round(x.v * 100); }).join(''));
+      return c;
+    }
     /** 2.25: Mali › Kişiler: aile, akraba ve dış borç-alacak bakiyeleri (sunucunun `bakiye` tablosu; mülke konan satırlar Mülk sekmesinde). */
     function kisiler(H) {
       var L = (M.tablo(H.R, 'bakiye') || []).filter(function (b) { return String(b.Grup) !== 'Mülke konan'; }), dr = function (b) { return String(b.Durum || ''); };
@@ -799,7 +838,7 @@
       });
     }
 
-    var EKRAN = { selale: selale, slyil: slyil, kdAy: kdAy, aylar: aylar, yillar: yillar, nakit: nakit, cari: cari, tasarruf: tasarruf, butce27: butce27, varlik: varlik, kisiler: kisiler, yatirim: yatirim, bes: bes, maliAy: maliAy, mulk: mulk, hak: hak, projeler: projeler,
+    var EKRAN = { selale: selale, slyil: slyil, kdAy: kdAy, aylar: aylar, yillar: yillar, nakit: nakit, cari: cari, tasarruf: tasarruf, butce27: butce27, varlik: varlik, katman: katman, kisiler: kisiler, yatirim: yatirim, bes: bes, maliAy: maliAy, mulk: mulk, hak: hak, projeler: projeler,
       gelirAy: gelirAy, gelirYil: gelirYil, arinmaAy: arinmaAy, arinmaYil: arinmaYil, vecibeAy: vecibeAy, vecibeYil: vecibeYil, haseneAy: haseneAy, haseneYil: haseneYil };
     /** Gruplar; kurumda İşler sekmeleri yok. */
     function liste() { var k = B.kurum(); return GRUP.map(function (g) { return [g[0], k ? g[1].filter(function (x) { return !ISLER[x[0]]; }) : g[1], g[2]]; }).filter(function (g) { return g[1].length; }); }
