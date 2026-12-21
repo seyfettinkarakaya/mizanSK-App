@@ -482,3 +482,11 @@ button.rp-y{min-height:48px;cursor:pointer}
 @media print{.rp-ok{display:none}.pn-sekme-ic{display:none!important}}
 .rp-mt thead th.rp-th-sir{padding-top:0;padding-bottom:0}
 .rp-sir,.pn-sir{min-height:48px}
+/* 2.29 Katmanlar: oran ölçeği */
+.km-olcek{position:relative;height:10px;border-radius:5px;background:rgba(135,146,162,.18);margin-top:10px}
+.km-olcek.km-buyuk{height:16px;border-radius:8px;margin:30px 0 34px}
+.km-dolu{position:absolute;left:0;top:0;bottom:0;border-radius:inherit;background:var(--tp)}
+.km-dolu.km-sari{background:var(--sari)}.km-dolu.km-kirmizi{background:#FF6B6B}
+.km-cent{position:absolute;top:-4px;bottom:-4px;width:2px;background:#E8ECF2}
+.km-cent span{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;font-size:15px;font-weight:600;color:var(--muted)}
+.km-cent.km-alt span{bottom:auto;top:calc(100% + 4px)}
