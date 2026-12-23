@@ -57,7 +57,7 @@
       else if (d === 'plan' || d === 'dönemi gelmemiş') { o.pln += v; if (j > H.a && j <= 12) o.m[j - 1] += v; }
       else if (d === 'bütçe') o.bt += n(r[T]);
     });
-    o.ort = H.a > 1 ? (o.ger - o.m[H.a - 1]) / (H.a - 1) : o.ger;
+    o.ort = H.tam ? o.ger / 12 : H.a > 1 ? (o.ger - o.m[H.a - 1]) / (H.a - 1) : o.ger;   // 2.33: H.tam = biten yıl (yıl seçici)
     o.u = o.bt > 0 ? Math.abs(o.ger + o.pln) / o.bt : null;
     return o;
   }
@@ -180,7 +180,7 @@
         cc[y][c] = v; if (q >= 1 && q <= 7) kk[y][q] += v;
       });
     });
-    return (H._og = { yillar: yl, c: cc, k: kk, kad: kad, sn: sn });
+    return (H._og = { yillar: yl, c: cc, k: kk, kad: kad, sn: sn, ham: A });   // 2.33: ham = yıl › cari › { b: bütçe, p: yazılı plan } (öngörünün kaynağı)
   }
 
   // ---------------------------------------------------------------- Yıllar (KademeY, MasrafY)
@@ -212,6 +212,14 @@
     var ekle = function (r) { if (r[D] !== 'gerçekleşen') return; var k = kno(r[K]); if (!k) return; var y = yilOf(H, r); ys[y] = 1; o[y] = o[y] || [0, 0, 0, 0, 0, 0, 0, 0]; o[y][k] += n(r[T]); };
     H.eski.forEach(ekle); H.bu.forEach(ekle);
     var L = Object.keys(ys).filter(function (y) { return /^\d{4}$/.test(y); }).sort();
+    return { yillar: L, d: L.map(function (y) { return o[y]; }) };
+  }
+  /** 2.33: bir kademenin yıl yıl giden ve gelen parası (gerçekleşen; Mali › Yıl yıl'ın iki yönlü grafiği). giden: eksi satırların toplamı (artı yazılır), gelen: artı satırlar. */
+  function yonYil(H, kod, birim) {
+    var I = H.I, K = I['Kademe'], D = I['Durum'], T = birimSutun(H, birim), o = {};
+    var ekle = function (r) { if (r[D] !== 'gerçekleşen' || kno(r[K]) !== kod) return; var y = yilOf(H, r), v = n(r[T]); if (!/^\d{4}$/.test(y)) return; o[y] = o[y] || { giden: 0, gelen: 0 }; if (v < 0) o[y].giden -= v; else o[y].gelen += v; };
+    H.eski.forEach(ekle); H.bu.forEach(ekle);
+    var L = Object.keys(o).sort();
     return { yillar: L, d: L.map(function (y) { return o[y]; }) };
   }
   /** MasrafY: Masraf carileri yıl yıl (gider artı, gerçekleşen; bu yıl şimdiye dek ve yıl sonu). son: kaç yıl. */
@@ -505,7 +513,7 @@
   function ozet(R, ad) { var r = (R.oz || []).filter(function (x) { return x[0] === ad; })[0]; return r ? r[1] : null; }
 
   var api = { KADEME: KADEME, KADEME_AD: KADEME_AD, hazirla: hazirla, kademe: kademe, kademeAy: kademeAy, masrafAy: masrafAy, etiketAy: etiketAy, oteki: oteki, masrafAylar: masrafAylar,
-    kademeYil: kademeYil, yillar: yillar, ongoru: ongoru, selaleYil: selaleYil, altinVar: altinVar, masrafYil: masrafYil, cariler: cariler, cariDetay: cariDetay, tasarruf: tasarruf, hakAy: hakAy, projeler: projeler, mulkler: mulkler,
+    kademeYil: kademeYil, yillar: yillar, yonYil: yonYil, ongoru: ongoru, selaleYil: selaleYil, altinVar: altinVar, masrafYil: masrafYil, cariler: cariler, cariDetay: cariDetay, tasarruf: tasarruf, hakAy: hakAy, projeler: projeler, mulkler: mulkler,
     tablo: tablo, ozet: ozet, olcuCevir: olcuCevir, olcuKat: olcuKat, ix: ix, kno: kno, sade: sade, ay: ay, yilOf: yilOf, isyeri: isyeri, cariSatirlar: cariSatirlar, yilAy: yilAy, grupla: grupla, bakiyeSeyri: bakiyeSeyri, katla: katla };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else kok.MizanRapor = api;
 })(typeof self !== 'undefined' ? self : globalThis);
