@@ -612,3 +612,27 @@ button.rp-y{min-height:48px;cursor:pointer}
 .pn-olcu-not{margin:0 0 10px}
 @media (max-width:1099px){.pn-olcu{padding:0 8px}}
 @media print{.pn-olcu{display:none!important}}
+/* 2.32: Mülk (iz, mülk kartı, gayrimenkul payı, basamak grafiği) */
+.rp-mkiz{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
+.rp-mkiz .pn-cip-btn.on{border-color:var(--kr,var(--acc));color:var(--kr,var(--acc));cursor:default}
+.rp-mkiz-ok{color:var(--muted2);font-size:18px}
+.rp-mk-r{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rp-mk-r>:first-child,.rp-gov .rp-cd-kart .rp-mk-r>.pn-buyuk:first-child{margin-right:auto}
+.rp-mk-ok{color:var(--muted2);font-size:22px;line-height:1}
+.rp-mk-k .pn-orta{font-size:26px}
+.rp-mp{position:relative;height:14px;border-radius:7px;background:var(--bg2);margin:12px 0 6px}
+.rp-mp>i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--kr,var(--sari))}
+.rp-mp>i.rp-mp-h{left:auto;top:-6px;bottom:-6px;width:0;border-radius:0;background:none;border-left:2px dashed var(--text)}
+.rp-bsk{display:flex;flex-direction:column;margin:4px 0 0}
+.rp-bs{display:grid;grid-template-columns:8.4em minmax(0,1fr);align-items:center;gap:10px;min-height:48px;padding:2px 4px;border-radius:10px}
+.rp-bs-a{font-size:15px;font-weight:600;line-height:1.2;color:var(--text);overflow-wrap:anywhere}
+.rp-bs-a b{color:var(--muted2);font-weight:700}
+.rp-bs.kalin .rp-bs-a{font-weight:800}
+.rp-bs-iz{position:relative;height:28px}
+.rp-bs-c{position:absolute;top:0;bottom:0;border-radius:4px;min-width:3px;box-sizing:border-box}
+.rp-bs-c.kr{background:var(--kr,var(--acc))}.rp-bs-c.gri{background:var(--muted2)}.rp-bs-c.sari{background:var(--sari)}.rp-bs-c.yesil{background:var(--tp)}.rp-bs-c.kirmizi{background:var(--mp)}
+.rp-bs-c.kesik{background:transparent;border:2px dashed var(--tp)}.rp-bs-c.kesik.kirmizi{border-color:var(--mp)}
+.rp-bs-d{position:absolute;top:50%;transform:translateY(-50%);font-size:15px;font-weight:700;color:var(--text);white-space:nowrap}
+.rp-bs-d.ic{color:#0B0F14;font-weight:800}
+@media (hover:hover){.rp-bs.rp-dok:hover{background:var(--panel2)}}
+@media print{.rp-bs-c,.rp-mp>i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
