@@ -598,3 +598,17 @@ button.rp-y{min-height:48px;cursor:pointer}
 .rp-yig-b{display:flex;align-items:center;gap:8px;height:16px;border-radius:0;overflow:visible;font-size:15px;color:var(--muted);white-space:nowrap}
 .rp-yig-b i{height:16px;flex:none}
 @media (min-width:640px){.rp-gov .pn-serit.rp-serit3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* 2.31: ölçü (TL, Reel, Dolar, Altın) */
+.pn-olcu{min-width:48px;justify-content:center}
+.pn-olcu.on{border-color:var(--acc);color:var(--acc)}
+.pn-olcu-l{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.pn-olcu-s{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-height:56px;padding:10px 14px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);text-align:left;color:var(--text)}
+.pn-olcu-s b{font-size:17px}
+.pn-olcu-s span{font-size:15px;color:var(--muted)}
+.pn-olcu-s.on{border:2px solid var(--acc)}
+.pn-olcu-s.on b::after{content:' ✓';color:var(--acc)}
+.pn-olcu-s:disabled{opacity:.55;cursor:default}
+@media (hover:hover){.pn-olcu-s:not(:disabled):hover{border-color:var(--acc)}}
+.pn-olcu-not{margin:0 0 10px}
+@media (max-width:1099px){.pn-olcu{padding:0 8px}}
+@media print{.pn-olcu{display:none!important}}
