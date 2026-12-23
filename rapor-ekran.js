@@ -794,11 +794,12 @@
         h('div', { class: 'rp-hr-t num' + (iade ? ' rp-yesil' : '') }, tutarYaz(D, x.v), o.tarih && x.t ? h('small', null, B.gunAy(x.t)) : x.d !== 'gerçekleşen' ? h('small', null, 'plan') : null));
       return B.tik(el, function () { cdKart(D, x); });
     }
-    /** Alttan kart: tutar, tarih, kart/hesap, etiketler, proje, taksit, ekstre, banka metni; aynı iş yerinin yılı ve aynı ayın bütünü. */
+    /** Alttan kart: tutar, tarih, kart/hesap, etiketler, proje, taksit, ekstre, banka metni; aynı iş yerinin yılına kısayol.
+     *  2.35 (sahip 23.12 "Bunu anlamadım"): kısayol ne yaptığını söyler; aynı ayın bütünü düğmesi kalktı (kart o ayın listesinden açılır). */
     function cdKart(D, x) {
       var c = durum.cd, d = x.t ? seriTarih(x.t) : null, farkli = d && d.getUTCMonth() + 1 !== x.m, iade = D.gider && x.v < 0, k = M.katla(x.is);
       var tk = x.ac.match(/(\d+)\s*\/\s*(\d+)\s*(taksit|tak)/i) || x.ac.match(/(\d+)\s*\.\s*taksit/i);
-      var ayni = D.G.filter(function (z) { return z.y === x.y && M.katla(z.is) === k; }), ayL = D.G.filter(function (z) { return z.y === x.y && z.m === x.m; });
+      var ayni = D.G.filter(function (z) { return z.y === x.y && M.katla(z.is) === k; }), kim = D.gider ? 'Bu alıcının' : D.kno === 1 ? 'Bu kaynağın' : 'Bu karşı tarafın';
       var sat = function (et, deger) { return h('div', { class: 'rp-sh-r' }, h('span', null, et), h('span', null, deger)); };
       var metin = h('span', { class: 'rp-sh-m' }, x.ac || '—');   // 2.34: banka metni kart açılınca görünür
       var gov = [h('div', { class: 'rp-sh-is' }, h('b', null, x.is), h('small', null, d ? d.getUTCDate() + ' ' + AYU[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' ' + GUNU[d.getUTCDay()] : 'tarihsiz')),
@@ -810,8 +811,7 @@
         h('div', { class: 'rp-sh-r' }, h('span', null, 'Banka metni'), metin),
         x.no ? sat('Satır No', h('span', { class: 'rp-gri num' }, x.no)) : null];
       var kapat = altSayfa(x.is, gov.concat([
-        ayni.length > 1 ? h('button', { class: 'rp-bag', onclick: function () { kapat(); c.mod = 'ay'; c.yil = x.y; c.isy = k; c.ay = x.m; c.sira = 'tarih'; ciz2(); } }, h('span', null, x.is + ' · ' + x.y + ': ' + ayni.length + ' işlem · ' + tutarYaz(D, topV(ayni))), h('span', null, '›')) : null,
-        ayL.length > 1 ? h('button', { class: 'rp-bag', onclick: function () { kapat(); c.mod = 'ay'; c.yil = x.y; c.ay = x.m; c.isy = null; c.sira = 'tarih'; ciz2(); } }, h('span', null, AYU[x.m - 1] + ' ' + x.y + ': ' + ayL.length + ' işlem · ' + tutarYaz(D, topV(ayL))), h('span', null, '›')) : null]));
+        ayni.length > 1 ? h('button', { class: 'rp-bag', onclick: function () { kapat(); c.mod = 'ay'; c.yil = x.y; c.isy = k; c.ay = x.m; c.sira = 'tarih'; ciz2(); } }, h('span', null, kim + ' ' + x.y + ' işlemleri · ' + ayni.length + ' işlem · ' + tutarYaz(D, topV(ayni))), h('span', null, '›')) : null]));
     }
     /** Alttan açılan sayfa (telefonda başparmak bölgesi; bilgisayarda ortada). -> kapat */
     /** 2.33 (22.12 listesi "öngörü rakamına dokununca kaynağı çıkar"): öngörünün kaynağı alttan sayfada. s: { cari } ya da { kod, sinif }.
