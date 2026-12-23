@@ -571,3 +571,30 @@ button.rp-y{min-height:48px;cursor:pointer}
   .rp-as-ort{align-items:flex-end}
 }
 @media print{.rp-as-ort{display:none}}
+/* 2.30: Mali › Bugünkü durum */
+.rp-md .rp-sb-a small{white-space:normal}
+.rp-dok{cursor:pointer}
+.rp-yig{display:flex;gap:2px;height:16px;margin-top:14px;border-radius:8px;overflow:hidden;background:var(--bg2)}
+.rp-yig i{display:block;min-width:3px}
+.rp-yig-b{margin-top:6px;background:transparent}
+.rp-yig-b i{background:var(--mp);border-radius:8px}
+.rp-tarali{background:repeating-linear-gradient(135deg,var(--muted2) 0 3px,transparent 3px 7px)!important}
+.rp-cb .rp-tarali,.rp-cb i.rp-tarali{background:repeating-linear-gradient(135deg,var(--muted2) 0 3px,transparent 3px 7px)}
+.rp-kare{display:inline-block;width:14px;height:14px;border-radius:4px}
+.rp-kare-b{background:var(--mp)}
+.rp-pist{position:relative;height:66px;margin:12px 10px 0}
+.rp-ps-bar{position:absolute;left:0;right:0;top:24px;height:12px;display:flex;gap:2px}
+.rp-ps-bar i{display:block;height:12px}.rp-ps-bar i:first-child{border-radius:6px 0 0 6px}.rp-ps-bar i:last-child{border-radius:0 6px 6px 0}
+.rp-ps-k{background:rgba(255,138,138,.55)}.rp-ps-s{background:rgba(245,196,81,.5)}.rp-ps-y{background:rgba(61,220,151,.38)}
+.rp-ps-h{position:absolute;top:18px;height:24px;border-left:2px dashed var(--text);transform:translateX(-1px)}
+.rp-ps-hy{position:absolute;top:-2px;transform:translateX(-50%);font-size:15px;color:var(--text);white-space:nowrap}
+.rp-ps-n{position:absolute;top:19px;width:22px;height:22px;margin-left:-11px;border-radius:50%;border:4px solid var(--panel);box-sizing:border-box}
+.rp-ps-n.k{background:#FF8A8A}.rp-ps-n.s{background:var(--sari)}.rp-ps-n.y{background:var(--tp)}
+.rp-ps-t{position:absolute;top:44px;transform:translateX(-50%);font-size:15px;color:var(--muted2)}
+.rp-bag-ic{margin-top:12px}
+.rp-md .pn-lejant{font-size:15px}
+@media print{.rp-yig{border:1px solid #999}.rp-dok{cursor:auto}}
+.pn-buyuk.sari{color:var(--sari)}.pn-buyuk.kirmizi{color:#FF8A8A}.pn-buyuk.rp-yesil{color:var(--tp)}
+.rp-yig-b{display:flex;align-items:center;gap:8px;height:16px;border-radius:0;overflow:visible;font-size:15px;color:var(--muted);white-space:nowrap}
+.rp-yig-b i{height:16px;flex:none}
+@media (min-width:640px){.rp-gov .pn-serit.rp-serit3{grid-template-columns:repeat(3,minmax(0,1fr))}}
