@@ -612,3 +612,59 @@ button.rp-y{min-height:48px;cursor:pointer}
 .pn-olcu-not{margin:0 0 10px}
 @media (max-width:1099px){.pn-olcu{padding:0 8px}}
 @media print{.pn-olcu{display:none!important}}
+/* 2.32: Mülk (iz, mülk kartı, gayrimenkul payı, basamak grafiği) */
+.rp-mkiz{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
+.rp-mkiz .pn-cip-btn.on{border-color:var(--kr,var(--acc));color:var(--kr,var(--acc));cursor:default}
+.rp-mkiz-ok{color:var(--muted2);font-size:18px}
+.rp-mk-r{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.rp-mk-r>:first-child,.rp-gov .rp-cd-kart .rp-mk-r>.pn-buyuk:first-child{margin-right:auto}
+.rp-mk-ok{color:var(--muted2);font-size:22px;line-height:1}
+.rp-mk-k .pn-orta{font-size:26px}
+.rp-mp{position:relative;height:14px;border-radius:7px;background:var(--bg2);margin:12px 0 6px}
+.rp-mp>i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:var(--kr,var(--sari))}
+.rp-mp>i.rp-mp-h{left:auto;top:-6px;bottom:-6px;width:0;border-radius:0;background:none;border-left:2px dashed var(--text)}
+.rp-bsk{display:flex;flex-direction:column;margin:4px 0 0}
+.rp-bs{display:grid;grid-template-columns:8.4em minmax(0,1fr);align-items:center;gap:10px;min-height:48px;padding:2px 4px;border-radius:10px}
+.rp-bs-a{font-size:15px;font-weight:600;line-height:1.2;color:var(--text);overflow-wrap:anywhere}
+.rp-bs-a b{color:var(--muted2);font-weight:700}
+.rp-bs.kalin .rp-bs-a{font-weight:800}
+.rp-bs-iz{position:relative;height:28px}
+.rp-bs-c{position:absolute;top:0;bottom:0;border-radius:4px;min-width:3px;box-sizing:border-box}
+.rp-bs-c.kr{background:var(--kr,var(--acc))}.rp-bs-c.gri{background:var(--muted2)}.rp-bs-c.sari{background:var(--sari)}.rp-bs-c.yesil{background:var(--tp)}.rp-bs-c.kirmizi{background:var(--mp)}
+.rp-bs-c.kesik{background:transparent;border:2px dashed var(--tp)}.rp-bs-c.kesik.kirmizi{border-color:var(--mp)}
+.rp-bs-d{position:absolute;top:50%;transform:translateY(-50%);font-size:15px;font-weight:700;color:var(--text);white-space:nowrap}
+.rp-bs-d.ic{color:#0B0F14;font-weight:800}
+@media (hover:hover){.rp-bs.rp-dok:hover{background:var(--panel2)}}
+@media print{.rp-bs-c,.rp-mp>i{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+/* 2.33: açılış kartı (sade görünümden ayrıntıya): bir büyük sayı, tek cümle, altında en çok üç satır; bilgisayarda satırlar sağda */
+.rp-ac .rp-ac-u{border-radius:10px}
+.rp-ac .rp-ac-ok{color:var(--muted2);font-weight:400}
+.rp-ac .rp-cumle{margin-top:10px}
+.rp-ac-l{margin-top:14px}
+.rp-ac-l .rp-sb-a{white-space:normal}.rp-ac-l .rp-sb-a small{white-space:normal;line-height:1.35;margin-top:2px}
+@media (min-width:900px){.rp-gov .rp-ac{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);column-gap:28px;align-items:start}.rp-ac>.rp-ac-u,.rp-ac>.rp-cumle{grid-column:1}.rp-ac>.rp-ac-l{grid-column:2;grid-row:1/span 2;margin-top:0}}
+@media print{.rp-ac{display:block}}
+.rp-ac-ek2 .km-olcek{margin-top:2px}
+/* 2.33: kilitli satırda yalnız kilit simgesi; açıklama tablonun altında bir kez */
+.rp-kilit-b{background:none;border:0;color:var(--muted2);min-width:48px;min-height:40px;padding:0 6px;cursor:pointer;text-align:left}
+.rp-kilit-not{position:sticky;left:0;margin-top:8px}
+.rp-og-b{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline dotted;text-underline-offset:4px;cursor:pointer;min-height:32px}
+/* 2.33: Ay ay ekranlarında yıl seçici */
+.rp-ysec{display:flex;align-items:center;gap:8px;margin:0 0 12px;flex-wrap:wrap}
+.rp-ysec>b{font-size:20px;font-weight:700;min-width:56px;text-align:center}
+.rp-ysec-b{min-width:48px;min-height:48px;font-size:20px}
+.rp-ysec-b[disabled]{opacity:.35;cursor:default}
+.rp-ysec-n{color:var(--muted);font-size:15px}
+@media print{.rp-ysec-b,.rp-ysec-n{display:none}}
+/* 2.33: Nakit › Açık planlar yıl şeridi ve yıl başlıkları */
+.rp-yserit{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 12px}
+.rp-ys-k{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:48px;color:var(--text);font:inherit;cursor:pointer}
+.rp-ys-k.on{border-color:var(--acc)}
+.rp-ys-k .rp-ys-a{font-size:15px;color:var(--muted);display:flex;gap:6px;align-items:baseline}
+.rp-ys-k .rp-ys-a small{font-size:15px;color:var(--muted2)}
+.rp-ys-k b{font-size:19px}
+.rp-ys-k>small{font-size:15px;color:var(--muted)}
+.rp-ys-gec b{color:var(--sari)}
+.rp-pl-yil{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;padding:14px 0 4px;border-bottom:1px solid var(--line);font-size:17px}
+.rp-pl-yil span{color:var(--muted);font-size:15px}
+.rp-gov .rp-sira0{order:0}

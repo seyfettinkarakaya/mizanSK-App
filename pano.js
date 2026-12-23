@@ -395,7 +395,8 @@
       grafik(kutu, function (w) {
         var H = o.H || 180, pt = 26, pb = 28, n = o.veri.length || 1, slot = w / n, bw = Math.max(6, Math.min(40, slot * 0.62));
         var ust = Math.max.apply(null, o.veri.map(function (v) { return v.top || 0; }).concat([o.cizgi || 0, 1e-9])) * 1.08;
-        var sy = function (v) { return pt + (1 - v / ust) * (H - pt - pb); }, svg = sv('svg', { class: 'pn-svg', width: w, height: H, viewBox: '0 0 ' + w + ' ' + H, 'aria-hidden': 'true' });
+        var dip = Math.max.apply(null, o.veri.map(function (v) { return sayi(v.asagi) && v.asagi > 0 ? v.asagi : 0; }).concat([0])) * 1.08;   // 2.33: iki yönlü (sıfırın altına inen çubuk)
+        var sy = function (v) { return pt + (ust - v) / (ust + dip) * (H - pt - pb); }, svg = sv('svg', { class: 'pn-svg', width: w, height: H, viewBox: '0 0 ' + w + ' ' + H, 'aria-hidden': 'true' });
         svg.appendChild(sv('line', { class: 'pn-eksen', x1: 0, x2: w, y1: sy(0), y2: sy(0) }));
         var ets = [], lw = Math.max.apply(null, o.veri.map(function (v) { return String(v.ad).length; }).concat([1])) * 8.5 + 6, eAdim = Math.max(1, Math.ceil(lw / slot));   // dar ekranda ay adları üst üste binmesin: sondan başlayarak seyrelt
         o.veri.forEach(function (v, i) {
@@ -407,6 +408,11 @@
             if (v.ileri) svg.appendChild(sv('rect', { class: 'pn-ileri', x: yuvarla(x + 1), y: yuvarla(y1 + 1), width: Math.max(0, yuvarla(bw - 2)), height: Math.max(0, hh - 1), rx: 3, stroke: rk }));   // 2.30: öngörü / yazılı plan kesik çerçeve
             else svg.appendChild(sv('rect', { x: yuvarla(x), y: yuvarla(y1), width: yuvarla(bw), height: hh, rx: 3, fill: rk, 'fill-opacity': v.sec ? 1 : v.soluk ? 0.5 : o.secVar ? 0.42 : 1 }));
           });
+          if (sayi(v.asagi) && v.asagi > 0) {
+            var ya = sy(0), yb = sy(-v.asagi), hA = Math.max(0, yuvarla(yb - ya - 1)), rA = (o.renk || [])[1] || '#8792A2';
+            if (v.ileri) svg.appendChild(sv('rect', { class: 'pn-ileri', x: yuvarla(x + 1), y: yuvarla(ya + 2), width: Math.max(0, yuvarla(bw - 2)), height: Math.max(0, hA - 1), rx: 3, stroke: rA }));
+            else svg.appendChild(sv('rect', { x: yuvarla(x), y: yuvarla(ya + 1), width: yuvarla(bw), height: hA, rx: 3, fill: rA, 'fill-opacity': v.sec ? 1 : v.soluk ? 0.5 : o.secVar ? 0.42 : 1 }));
+          }
           var et = o.etiket ? o.etiket(i) : null;
           var ey = sy(alt) - 7, cy = sayi(o.cizgi) && o.cizgi > 0 ? sy(o.cizgi) : null;
           if (cy != null && cy > ey - 15 && cy < ey + 5) ey = cy - 5;                          // etiket çizginin üstüne çıkar (çizgi rakamın içinden geçmesin)
