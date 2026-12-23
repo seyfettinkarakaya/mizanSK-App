@@ -125,7 +125,7 @@
       if (raporEkrani(ad)) { temizle(); return RE.ekran(ad); }
       var kap = K.ekranHazir(false); kap.classList.add('pn-ekran');
       var g = gecerli();
-      if (g) { ciz(ad, g); if (!g.t || Date.now() - g.t > 60000 || (izin() && g.k !== 'tam')) tazele(); return; }
+      if (g) { ciz(ad, g); if (RE && RE.donus) RE.donus(ad, kap); if (!g.t || Date.now() - g.t > 60000 || (izin() && g.k !== 'tam')) tazele(); return; }
       temizle(); kap.replaceChildren(h('div', { class: 'pn' }, ust(ad, null), K.yukleniyor('Pano yükleniyor…'))); tazele(true);
     }
     function panoEkrani() { return S.ekran === 'bugun' || S.ekran === 'nereye'; }
@@ -199,20 +199,24 @@
     // ---------------------------------------------------------------- 2.22: başlık ve grubun sekmeleri (bütün rapor ekranlarında ortak)
     // Bilgisayarda: ad, son güncelleme, eylemler (kilit, CSV, Yazdır, Yenile). Telefonda (<1100 px) tek satır: kısa ad · saat (dokununca yenile) · kilit simgesi · İşler;
     // altında grubun ekranları yapışık sekme şeridi. Hangisinin görüneceğini pano.css seçer (aynı DOM; pencere daralınca da doğru).
-    function grupBul(ad) { var L = RE ? RE.liste() : [], g = null; L.forEach(function (x) { if (!g && x[1].some(function (y) { return y[0] === ad; })) g = x; }); return g; }
+    function grupBul(ad) { var o = RE && RE.grupOf ? RE.grupOf(ad) : undefined; if (o !== undefined) return o; var L = RE ? RE.liste() : [], g = null; L.forEach(function (x) { if (!g && x[1].some(function (y) { return y[0] === ad; })) g = x; }); return g; }
     function kisaAd(ad) { return (RE && RE.kisa(ad)) || ''; }
     function ustKur(o) {
       var y = o.y, sag = h('div', { class: 'pn-eylem' });
       sag.appendChild(h('button', { class: 'pn-btn pn-saat' + (y && y.eski ? ' sari' : ''), 'aria-label': y ? 'Son güncelleme ' + y.saat + ', ' + y.metin + '. Yenile' : 'Yenile', onclick: o.yenile },
         y ? h('span', null, (y.eski ? '◆ ' : '') + y.saat) : null, K.ic('yenile', 18)));
+      if (RE && RE.araDugme) sag.appendChild(RE.araDugme());   // 2.30: her rapor ekranında cari arama
       var kd = kilitDugme(o.kapali); if (kd) sag.appendChild(kd);
       (o.ek || []).forEach(function (b) { if (b) sag.appendChild(b); });
       if (o.yazdir) sag.appendChild(h('button', { class: 'pn-btn pn-yazdir', onclick: function () { window.print(); } }, 'Yazdır'));
       sag.appendChild(h('button', { class: 'pn-btn pn-yenile', onclick: o.yenile }, 'Yenile'));
       if (kurum()) sag.appendChild(h('button', { class: 'pn-btn', onclick: function () { K.kilitle(); } }, 'Kilitle'));
       var isd = K.isDugme ? K.isDugme() : null; if (isd) sag.appendChild(isd);
-      var bas = h('header', { class: 'pn-ust' }, h('div', { class: 'pn-bas' }, h('h1', null, h('span', { class: 'pn-ad-u' }, o.baslik), h('span', { class: 'pn-ad-k' }, (RE && RE.grupAd(o.ad)) || kisaAd(o.ad) || o.baslik)),   // 2.25: telefonda başlık kademe adı, ekranlar altta sekme
-        y ? h('span', { class: 'pn-yas' + (y.eski ? ' sari' : '') }, (y.eski ? '◆ ' : '') + 'son güncelleme ' + y.saat + ' · ' + y.metin) : null, o.yasEk || null), sag);
+      var bas = h('header', { class: 'pn-ust' + (o.geri ? ' pn-ust-geri' : '') }, o.geri ? h('button', { class: 'pn-btn pn-geri', 'aria-label': 'Geri', onclick: o.geri }, '‹') : null,   // 2.30: ayrıntı ekranında geri
+        h('div', { class: 'pn-bas' + (o.yol ? ' pn-bas-yol' : '') }, o.yol ? h('span', { class: 'pn-yol' }, o.yol) : null,
+          h('h1', null, o.yol ? h('span', null, o.baslik) : [h('span', { class: 'pn-ad-u' }, o.baslik), h('span', { class: 'pn-ad-k' }, (RE && RE.grupAd(o.ad)) || kisaAd(o.ad) || o.baslik)]),   // 2.25: telefonda başlık kademe adı, ekranlar altta sekme
+          y && !o.yol ? h('span', { class: 'pn-yas' + (y.eski ? ' sari' : '') }, (y.eski ? '◆ ' : '') + 'son güncelleme ' + y.saat + ' · ' + y.metin) : null, o.yasEk || null), sag);
+      if (o.sekme === false) return [bas];
       var g = grupBul(o.ad), kr = g && g[2] ? ' kr kr' + g[2] : '';
       if (o.sekme && o.sekme.length > 1) return [bas, h('nav', { class: 'pn-sekme pn-sekme-ic' + kr, 'aria-label': o.sekmeAd || 'sekmeler' }, o.sekme.map(function (x) {   // 2.25: ekranın kendi sekmeleri (ör. mülk mülk)
         return h('button', { class: x.on ? 'on' : '', 'aria-current': x.on ? 'page' : null, onclick: x.fn }, x.ad);
@@ -324,19 +328,21 @@
           (v.deg || []).forEach(function (d, j) {
             if (!(sayi(d) && d > 0)) return;
             var y1 = sy(alt + d), y0 = sy(alt); alt += d;
-            svg.appendChild(sv('rect', { x: yuvarla(x), y: yuvarla(y1), width: yuvarla(bw), height: Math.max(0, yuvarla(y0 - y1 - (j ? 2 : 0))), rx: 3, fill: (o.renk || [])[j] || '#7AA2FF', 'fill-opacity': v.soluk ? 0.5 : 1 }));
+            var hh = Math.max(0, yuvarla(y0 - y1 - (j ? 2 : 0))), rk = (o.renk || [])[j] || '#7AA2FF';
+            if (v.ileri) svg.appendChild(sv('rect', { class: 'pn-ileri', x: yuvarla(x + 1), y: yuvarla(y1 + 1), width: Math.max(0, yuvarla(bw - 2)), height: Math.max(0, hh - 1), rx: 3, stroke: rk }));   // 2.30: öngörü / yazılı plan kesik çerçeve
+            else svg.appendChild(sv('rect', { x: yuvarla(x), y: yuvarla(y1), width: yuvarla(bw), height: hh, rx: 3, fill: rk, 'fill-opacity': v.sec ? 1 : v.soluk ? 0.5 : o.secVar ? 0.42 : 1 }));
           });
           var et = o.etiket ? o.etiket(i) : null;
           var ey = sy(alt) - 7, cy = sayi(o.cizgi) && o.cizgi > 0 ? sy(o.cizgi) : null;
           if (cy != null && cy > ey - 15 && cy < ey + 5) ey = cy - 5;                          // etiket çizginin üstüne çıkar (çizgi rakamın içinden geçmesin)
           if (et) ets.push(sv('text', { class: 'pn-t', x: yuvarla(x + bw / 2), y: yuvarla(ey), 'text-anchor': 'middle' }, et));
-          if ((n - 1 - i) % eAdim === 0) svg.appendChild(sv('text', { class: 'pn-t pn-t2', x: yuvarla(x + bw / 2), y: H - 7, 'text-anchor': 'middle' }, v.ad));
+          if ((n - 1 - i) % eAdim === 0 || v.sec) svg.appendChild(sv('text', { class: 'pn-t pn-t2' + (v.sec ? ' on' : ''), x: yuvarla(x + bw / 2), y: H - 7, 'text-anchor': 'middle' }, v.ad));
         });
         if (sayi(o.cizgi) && o.cizgi > 0) svg.appendChild(sv('line', { class: 'pn-butce', x1: 0, x2: w, y1: yuvarla(sy(o.cizgi)), y2: yuvarla(sy(o.cizgi)) }));   // adı lejantta (sütun etiketiyle çakışmasın)
         ets.forEach(function (t) { svg.appendChild(t); });   // değer etiketleri çizginin üstünde (zemin renkli kenarla okunur)
         var dokun = h('div', { class: 'pn-dokun' });
         o.veri.forEach(function (v, i) {
-          var b = h('button', { class: 'pn-dk-alan', 'aria-label': (v.ip || [v.ad]).join(', ') }); b.style.left = (i * slot) + 'px'; b.style.width = slot + 'px';
+          var b = h('button', { class: 'pn-dk-alan', 'aria-label': (v.ip || [v.ad]).join(', '), 'aria-pressed': o.secVar ? String(!!v.sec) : null }); b.style.left = (i * slot) + 'px'; b.style.width = slot + 'px';
           odakIp(b, function () { return v.ip || [v.ad]; }); if (o.tikla) b.onclick = function () { o.tikla(i); };
           dokun.appendChild(b);
         });
@@ -657,6 +663,7 @@
       yap(gov, kapat);
     }
     function cariAc(ad, etiket) {
+      if (RE && RE.cariAc && !etiket) return RE.cariAc(ad);   // 2.30: cari ayrıntısı ekranı (etiket kırılımı çekmecede kalır)
       var g = gecerli(); if (!g) return;
       var n = g.T.n || {}, o = (n.o || []).filter(function (r) { return r[0] === ad; })[0], dz = (n.dz || []).filter(function (r) { return r[0] === ad; })[0], ay = d_(n, 1) || 12;
       cekmece(etiket ? etiket + ' · ' + ad : ad, function (gov) {
@@ -717,6 +724,7 @@
       kurum: kurum, izin: izin, ac: ac, getirP: getirP, rGecerli: rGecerli, gecerli: gecerli, getir: getir, kilitDugme: kilitDugme, ustKur: ustKur, sonra: sonra, ro: function (r) { ro.push(r); }, temizle: temizle };
     var RE = kok.MizanRaporEkran ? kok.MizanRaporEkran(K, kit) : null;
     return { ekran: ekran, kopyaYukle: kopyaYukle, birak: temizle, temizle: function () { P.tam = P.acik = P.satir = P.r = P.y = null; S.kurumG = null; temizle(); }, zarfAc: zarfAc,
-      raporVar: function (ad) { return ad === 'bugun' || ad === 'nereye' || raporEkrani(ad); }, ekranlar: function () { return RE ? RE.liste() : []; }, kisaAd: kisaAd, grupBul: grupBul };
+      raporVar: function (ad) { return ad === 'bugun' || ad === 'nereye' || raporEkrani(ad); }, ekranlar: function () { return RE ? RE.liste() : []; }, kisaAd: kisaAd, grupBul: grupBul,
+      ayrinti: function (ad) { return !!(RE && RE.ayrinti && RE.ayrinti(ad)); }, geri: function () { if (RE && RE.geri) RE.geri(); } };
   };
 })(window);

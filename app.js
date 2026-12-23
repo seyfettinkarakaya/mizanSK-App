@@ -4,7 +4,7 @@
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.29';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.30';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -1122,7 +1122,7 @@
   function git(ad) {
     if (kurumMu() && !kurumGecer(ad)) ad = ACILIS;
     var once = S.ekran; S.ekran = ad;
-    var g = panoEkrani(ad) ? pano().grupBul(ad) : null; if (g) { S.grupSon = S.grupSon || {}; S.grupSon[g[0]] = ad; }   // grup düğmesi son açılan ekrana döner
+    var g = panoEkrani(ad) ? pano().grupBul(ad) : null; if (g && !pano().ayrinti(ad)) { S.grupSon = S.grupSon || {}; S.grupSon[g[0]] = ad; }   // grup düğmesi son açılan ekrana döner (2.30: cari ayrıntısına değil)
     if (PANO && panoEkrani(once) && !panoEkrani(ad)) PANO.birak();
     navIsaret(); return yenile();
   }
@@ -1158,7 +1158,7 @@
         b.L = raporSirasi(); b.i = b.L.indexOf(S.ekran);
       }
       b.dx = dx; if (!b.p || az.matches) return;
-      var gider = b.i >= 0 && (dx < 0 ? b.i < b.L.length - 1 : b.i > 0);                          // yoksa yaylanır
+      var gider = b.i >= 0 ? (dx < 0 ? b.i < b.L.length - 1 : b.i > 0) : pano().ayrinti(S.ekran) && dx > 0;   // yoksa yaylanır; 2.30: ayrıntıda sağa kaydırma geri
       b.p.style.transition = 'none'; b.p.style.transform = 'translateX(' + (gider ? dx : dx / 4) + 'px)';
       b.p.style.opacity = gider ? String(Math.max(0.4, 1 - Math.abs(dx) / 500)) : '';
     }, { passive: true });
@@ -1166,7 +1166,9 @@
       var k = b; b = null; if (!k || k.yon !== 'x') return;
       son = Date.now();                                                                           // parmağın altındaki düğme tıklanmış sayılmasın
       var dx = k.dx, hiz = Math.abs(dx) / Math.max(1, Date.now() - k.t), yon = dx < 0 ? 1 : -1, j = k.i + yon;
-      if (iptal || k.i < 0 || j < 0 || j >= k.L.length || !(Math.abs(dx) > 80 || (Math.abs(dx) > 40 && hiz > 0.5))) return geriKoy(k.p);
+      var yeter = Math.abs(dx) > 80 || (Math.abs(dx) > 40 && hiz > 0.5);
+      if (!iptal && k.i < 0 && dx > 0 && yeter && pano().ayrinti(S.ekran)) { geriKoy(k.p); return pano().geri(); }   // 2.30: cari ayrıntısından geldiği ekrana
+      if (iptal || k.i < 0 || j < 0 || j >= k.L.length || !yeter) return geriKoy(k.p);
       var hedef = k.L[j];
       function ac() {
         git(hedef); if (az.matches) return;

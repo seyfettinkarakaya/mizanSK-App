@@ -334,12 +334,74 @@
         evre: al('evre').map(function (r) { return { ad: r[b['Kalem']], v: r[v] }; }), kalem: al('kalem').map(function (r) { return { ad: r[b['Kalem']], v: r[v] }; }) };
     });
   }
+  // ---------------------------------------------------------------- 2.30: cari ayrıntısı (sadeden ayrıntıya)
+  /** Banka metninden sade iş yeri adı: ödeme aracısı (HEPSİPAY/…), şirket ekleri, sondaki şehir ve ülke kodu atılır; bilinen ulusal zincirler kendi adıyla.
+   *  Yerel ad listesi yok: depoda kişiye ya da semte özgü hiçbir ad durmaz. Elle yazılmış açıklama (küçük harfli) ilk üç kelimesiyle. */
+  var ARACI = /^(paycell|hepsipay|iyzico|iyzi|paytr|param|sipay|papara|moka|craftgate|ozan|yemeksepetipay|trendyolpay|getirpay)$/;
+  var MARKA = [['a101', 'A101'], ['bim', 'BİM'], ['sok', 'ŞOK'], ['migros', 'Migros'], ['carrefour', 'CarrefourSA'], ['file', 'File'], ['hakmar', 'Hakmar'], ['trendyol', 'Trendyol'], ['hepsiburada', 'Hepsiburada'],
+    ['getir', 'Getir'], ['yemeksepeti', 'Yemeksepeti'], ['uber eats', 'Uber Eats'], ['amazon', 'Amazon'], ['macrocenter', 'Macrocenter'], ['n11', 'n11'], ['lc waikiki', 'LC Waikiki'], ['lcw', 'LC Waikiki'],
+    ['defacto', 'DeFacto'], ['koton', 'Koton'], ['boyner', 'Boyner'], ['mediamarkt', 'MediaMarkt'], ['teknosa', 'Teknosa'], ['ikea', 'IKEA'], ['koctas', 'Koçtaş'], ['starbucks', 'Starbucks'], ['apple com', 'Apple'],
+    ['opet', 'Opet'], ['shell', 'Shell'], ['petrol ofisi', 'Petrol Ofisi'], ['turkcell', 'Turkcell'], ['vodafone', 'Vodafone'], ['turk telekom', 'Türk Telekom'], ['ajet', 'AJet'], ['pegasus', 'Pegasus'], ['thy', 'THY'], ['trip com', 'Trip.com'], ['lcwaikiki', 'LC Waikiki'], ['hepsibu', 'Hepsiburada'], ['gitti gidiyor', 'GittiGidiyor'], ['gittigidiyor', 'GittiGidiyor'], ['morhipo', 'Morhipo'],
+    ['farmasi', 'Farmasi'], ['bitaksi', 'BiTaksi'], ['pazarama', 'Pazarama'], ['sompo', 'Sompo Sigorta'], ['bp petrol', 'BP'], ['turna com', 'Turna.com'], ['hgs', 'HGS']];
+  var EK = /^(www|ltd|sti|st|a|s|as|san|tic|ticaret|magazacilik|magazalari|gida|pazarlama|ve|urunleri|urun|exp|express|market|marketleri|com|ltdsti|insaat|turizm|hiz|hizm|hizmetleri|o|ltdst|ins|sanayi)$/;
+  var ULKE = /^(tr|tur|tuur|turkey|turkiye)$/;
+  function katla(s) { return String(s || '').toLocaleLowerCase('tr').replace(/[çğıöşü]/g, function (c) { return { 'ç': 'c', 'ğ': 'g', 'ı': 'i', 'ö': 'o', 'ş': 's', 'ü': 'u' }[c]; }).normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function buyukHarf(s) {   // ASCII "I" ile yazılmış eski metin (NAZENIN) "ı"ya dönmesin: Türkçe harf taşımayan kelime İngilizce kuralla küçülür
+    return s.split(' ').map(function (w) { var tr = /[ÇĞİÖŞÜçğıöşü]/.test(w), l = tr ? w.toLocaleLowerCase('tr') : w.toLowerCase(); return (tr ? l.charAt(0).toLocaleUpperCase('tr') : l.charAt(0).toUpperCase()) + l.slice(1); }).join(' ');
+  }
+  function isyeri(ac) {
+    var s = String(ac == null ? '' : ac).replace(/\s*\(.*$/, '').replace(/^tes\.?\s*no\s*:?\s*\d+\s*,?\s*/i, '')
+      .replace(/\s+\d[\d.,]*\s*TL'?\S*\s.*$/i, '').replace(/\s+\d+\s*[.\/]\s*(\d+\s*)?(taksit|taksidi|tak)\b.*$/i, '').trim();   // parantez, tesisat no, "232,00 TL'lik iadenin …", "1. Taksit"
+    if (!s) return '';
+    var k = ' ' + katla(s).replace(/[.\-_*\/,]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    for (var i = 0; i < MARKA.length; i++) if (k.indexOf(' ' + MARKA[i][0] + ' ') >= 0 || (MARKA[i][0].length > 4 && k.indexOf(MARKA[i][0]) >= 0)) return MARKA[i][1];
+    var harf = s.replace(/[^A-Za-zÇĞİÖŞÜçğıöşü]/g, ''), buyuk = harf.length > 0 && harf.replace(/[^A-ZÇĞİÖŞÜ]/g, '').length / harf.length > 0.7;
+    if (!buyuk) { var w = s.split(/\s+/).slice(0, 3).join(' '); return w.length > 26 ? w.slice(0, 24) + '…' : w; }
+    var par = s.split('/').map(function (x) { return x.trim(); }).filter(Boolean), p0 = par[0] || s;
+    if (par.length > 1 && (ARACI.test(katla(p0).split(/\s/)[0]) || p0.length <= 2)) p0 = par[1];   // "HEPSİPAY/…", "S/…": aracı
+    var toks = p0.split(/[\s.,]+/).filter(Boolean);
+    if (toks.length >= 3 && ULKE.test(katla(toks[toks.length - 1]))) toks = toks.slice(0, -2);   // "… <şehir> TR": şehir ve ülke kodu
+    else if (toks.length >= 2 && ULKE.test(katla(toks[toks.length - 1]))) toks = toks.slice(0, -1);
+    var ad = toks.filter(function (t) { var kt = katla(t); return !/\d/.test(t) && !EK.test(kt) && kt.length > 1; });
+    return buyukHarf(ad.slice(0, 2).join(' ') || toks[0] || p0.split(/\s+/)[0]);
+  }
+  /** Carinin bütün satırları (önceki yıllar, bu yıl, gelecek yıllar) sade biçimde. v: işaretli tutar (giderde harcanan artı, iade eksi; bütçe artı). */
+  function cariSatirlar(H, ad) {
+    var I = H.I, C = I['Cari'], G = I['Altın'], L = H.eski.concat(H.bu, H.ge || []).filter(function (r) { return r[C] === ad; });
+    var r0 = H.bu.filter(function (r) { return r[C] === ad; })[0] || L[L.length - 1] || [];
+    var kad = String(r0[I['Kademe']] || ''), k = kno(kad), gider = k >= 2 && k <= 5, sg = gider ? -1 : 1;
+    var etk = function (r) { for (var i = 1; i <= 5; i++) { var e = r[I['Etiket-' + i]]; if (e !== '' && e != null) return String(e); } return ''; };
+    var X = L.map(function (r) {
+      var dn = String(r[I['Dönem']]), ac = String(r[I['Açıklama']] == null ? '' : r[I['Açıklama']]), d = String(r[I['Durum']]);
+      return { y: Number(dn.slice(0, 4)) || 0, m: Number(dn.slice(4, 6)) || 0, t: n(r[I['Tarih']]), v: n(r[I['Tutar']]) * (d === 'bütçe' ? 1 : sg), usd: sayi(r[I['USD']]) ? r[I['USD']] * sg : null, alt: G != null && sayi(r[G]) ? r[G] * sg : null,
+        d: d, ac: ac, is: isyeri(ac) || etk(r) || 'Açıklamasız', et: [1, 2, 3, 4, 5].map(function (i) { var e = r[I['Etiket-' + i]]; return e == null ? '' : String(e); }), pr: String(r[I['Proje']] || ''), bk: String(r[I['Banka']] || ''),
+        no: String(r[I['Satır No']] || ''), tur: String(r[I['Tür']] || '') };
+    });
+    return { ad: ad, kademe: kad, kno: k, sinif: String(r0[I['Sınıf']] || ''), gider: gider, sg: sg, X: X,
+      G: X.filter(function (x) { return x.d === 'gerçekleşen'; }).sort(function (a, b) { return b.t - a.t; }),
+      P: X.filter(function (x) { return x.d === 'plan' || x.d === 'dönemi gelmemiş'; }).sort(function (a, b) { return a.t - b.t; }),
+      Bt: X.filter(function (x) { return x.d === 'bütçe'; }) };
+  }
+  /** Bir yılın satırlarını Dönem ayına göre toplar (12 ay). */
+  function yilAy(L, y, f) { var m = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; L.forEach(function (x) { if (x.y === y && x.m >= 1 && x.m <= 12) m[x.m - 1] += f ? n(f(x)) : x.v; }); return m; }
+  /** Satırları anahtara göre gruplar, değerin büyüğünden: [{k, L, v}]. */
+  function grupla(L, anahtar) { var o = {}, ar = []; L.forEach(function (x) { var k = anahtar(x), g = o[k]; if (!g) { g = o[k] = { k: k, L: [], v: 0 }; ar.push(g); } g.L.push(x); g.v += x.v; }); return ar.sort(function (a, b) { return b.v - a.v; }); }
+  /** Borç-alacak carisinin bakiye seyri: hareketler eskiden yeniye, her birinin ardından kalan (artı: sana borçlu). simdi: bugünkü bakiye (artı alacak). */
+  function bakiyeSeyri(H, ad, simdi) {
+    var I = H.I, C = I['Cari'], D = I['Durum'];
+    var L = H.eski.concat(H.bu).filter(function (r) { return r[C] === ad && (r[D] === 'gerçekleşen' || r[D] === 'devir'); }).map(function (r) {
+      return { t: n(r[I['Tarih']]), v: n(r[I['Tutar']]), ac: String(r[I['Açıklama']] == null ? '' : r[I['Açıklama']]), bk: String(r[I['Banka']] || ''), y: Number(String(r[I['Dönem']]).slice(0, 4)) || 0, d: String(r[D]), et: String(r[I['Etiket-1']] || '') };
+    }).sort(function (a, b) { return a.t - b.t; });
+    var b = simdi; for (var i = L.length - 1; i >= 0; i--) { L[i].b = b; b += L[i].v; }
+    return L;
+  }
+
   /** Değer tablosunu nesnelere çevirir. */
   function tablo(R, ad) { var T0 = R.t && R.t[ad]; if (!T0) return null; var b = T0.b; return T0.r.map(function (r) { var o = {}; b.forEach(function (k, i) { o[k] = r[i]; }); return o; }); }
   function ozet(R, ad) { var r = (R.oz || []).filter(function (x) { return x[0] === ad; })[0]; return r ? r[1] : null; }
 
   var api = { KADEME: KADEME, KADEME_AD: KADEME_AD, hazirla: hazirla, kademe: kademe, kademeAy: kademeAy, masrafAy: masrafAy, etiketAy: etiketAy, oteki: oteki, masrafAylar: masrafAylar,
     kademeYil: kademeYil, yillar: yillar, ongoru: ongoru, selaleYil: selaleYil, altinVar: altinVar, masrafYil: masrafYil, cariler: cariler, cariDetay: cariDetay, tasarruf: tasarruf, hakAy: hakAy, projeler: projeler, mulkler: mulkler,
-    tablo: tablo, ozet: ozet, ix: ix, kno: kno, sade: sade, ay: ay, yilOf: yilOf };
+    tablo: tablo, ozet: ozet, ix: ix, kno: kno, sade: sade, ay: ay, yilOf: yilOf, isyeri: isyeri, cariSatirlar: cariSatirlar, yilAy: yilAy, grupla: grupla, bakiyeSeyri: bakiyeSeyri, katla: katla };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else kok.MizanRapor = api;
 })(typeof self !== 'undefined' ? self : globalThis);
