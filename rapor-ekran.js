@@ -778,17 +778,19 @@
         var ac = c.acIs === z.k, sat = h('div', { class: 'rp-sb' + (ac ? ' on' : '') }, h('div', { class: 'rp-sb-a' }, z.L[0].is, h('small', null, z.L.length + ' işlem · ' + yz(top ? z.v / top : 0))), h('div', { class: 'rp-sb-t num' }, tutarYaz(D, z.v)), h('div', { class: 'rp-sb-ok' }, ac ? '⌄' : '›'), h('div', { class: 'rp-sb-c' }, rpCubuk(top ? z.v / top : 0)));
         sat.setAttribute('aria-expanded', String(ac));
         out.push(B.tik(sat, function () { c.acIs = ac ? null : z.k; ciz2(); }));
-        if (ac) out.push(h('div', { class: 'rp-ic rp-ic-ic' }, z.L.map(function (x) { return cdSatir(D, x, { tarih: true }); })));
+        if (ac) out.push(h('div', { class: 'rp-ic rp-ic-ic' }, z.L.map(function (x) { return cdSatir(D, x, { tarih: true, isyeri: true }); })));
       });
       if (g.length > 8) out.push(h('button', { class: 'pn-daha', onclick: function () { c.isTum = !c.isTum; ciz2(); } }, c.isTum ? 'Daha az' : 'Öteki ' + (g.length - 8) + ' iş yeri · ' + tutarYaz(D, topV(g.slice(8)))));
       return [h('div', { class: 'rp-ic' }, out)];
     }
     function rpCubuk(o) { var b = h('i'); b.style.width = Math.max(1, Math.min(100, o * 100)) + '%'; return h('span', { class: 'rp-cb' }, b); }
-    /** Hareket satırı: iş yeri, etiket ve kart; dokununca alttan kart. */
+    /** Hareket satırı: etiket zinciri büyük, alıcı (banka metninden) ve kart/hesap küçük; etiketsiz satırda alıcı büyük.
+     *  2.34 (sahip 23.12: "Etiket silsilesi büyük, banka alıcı/açıklama küçük olsun"). İş yerine göre listede alıcı başlıkta yazılı olduğundan altta yinelenmez. Dokununca alttan kart. */
     function cdSatir(D, x, o) {
       o = o || {};
-      var alt = [x.et.filter(Boolean).slice(0, 2).join(' · '), x.bk].filter(Boolean).join(' · '), iade = D.gider && x.v < 0;
-      var el = h('div', { class: 'rp-hr' + (x.d !== 'gerçekleşen' ? ' plan' : '') }, h('div', { class: 'rp-hr-a' }, h('b', null, x.is), alt ? h('small', null, alt) : null),
+      var et = x.et.filter(Boolean).join(' · '), ust = et || x.is || '—', iade = D.gider && x.v < 0;
+      var alt = [et && !o.isyeri ? x.is : '', x.bk].filter(Boolean).join(' · ');
+      var el = h('div', { class: 'rp-hr' + (x.d !== 'gerçekleşen' ? ' plan' : '') }, h('div', { class: 'rp-hr-a' }, h('b', null, ust), alt ? h('small', null, alt) : null),
         h('div', { class: 'rp-hr-t num' + (iade ? ' rp-yesil' : '') }, tutarYaz(D, x.v), o.tarih && x.t ? h('small', null, B.gunAy(x.t)) : x.d !== 'gerçekleşen' ? h('small', null, 'plan') : null));
       return B.tik(el, function () { cdKart(D, x); });
     }
@@ -798,14 +800,14 @@
       var tk = x.ac.match(/(\d+)\s*\/\s*(\d+)\s*(taksit|tak)/i) || x.ac.match(/(\d+)\s*\.\s*taksit/i);
       var ayni = D.G.filter(function (z) { return z.y === x.y && M.katla(z.is) === k; }), ayL = D.G.filter(function (z) { return z.y === x.y && z.m === x.m; });
       var sat = function (et, deger) { return h('div', { class: 'rp-sh-r' }, h('span', null, et), h('span', null, deger)); };
-      var metin = h('span', { class: 'rp-sh-m', hidden: true }, x.ac || '—'), goster = h('button', { class: 'pn-baglanti', onclick: function () { metin.hidden = false; goster.remove(); } }, 'göster ›');
+      var metin = h('span', { class: 'rp-sh-m' }, x.ac || '—');   // 2.34: banka metni kart açılınca görünür
       var gov = [h('div', { class: 'rp-sh-is' }, h('b', null, x.is), h('small', null, d ? d.getUTCDate() + ' ' + AYU[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' ' + GUNU[d.getUTCDay()] : 'tarihsiz')),
         h('div', { class: 'rp-sh-t num' + (iade ? ' rp-yesil' : '') }, tutarYaz(D, x.v) + (B.olcu() === 'tl' || B.olcu() === 'reel' ? ' TL' : ''), iade ? h('small', null, ' iade') : x.d !== 'gerçekleşen' ? h('small', null, ' yazılı plan') : null),
         sat('Kart / hesap', x.bk || '—'),
         sat('Etiketler', x.et.filter(Boolean).length ? x.et.filter(Boolean).map(function (e) { return h('span', { class: 'rp-et-c' }, e); }) : h('span', { class: 'rp-gri' }, 'etiket yok')),
         x.pr ? sat('Proje', x.pr) : null, tk ? sat('Taksit', tk[2] ? tk[1] + ' / ' + tk[2] : tk[1] + '. taksit') : null,
         farkli ? sat(x.tur === 'KK' ? 'Ekstre' : 'Dönem', AYU[x.m - 1] + ' ' + x.y + (x.tur === 'KK' ? ' ekstresine girdi' : ' dönemine yazıldı')) : null,
-        h('div', { class: 'rp-sh-r' }, h('span', null, 'Banka metni'), h('span', null, metin, goster)),
+        h('div', { class: 'rp-sh-r' }, h('span', null, 'Banka metni'), metin),
         x.no ? sat('Satır No', h('span', { class: 'rp-gri num' }, x.no)) : null];
       var kapat = altSayfa(x.is, gov.concat([
         ayni.length > 1 ? h('button', { class: 'rp-bag', onclick: function () { kapat(); c.mod = 'ay'; c.yil = x.y; c.isy = k; c.ay = x.m; c.sira = 'tarih'; ciz2(); } }, h('span', null, x.is + ' · ' + x.y + ': ' + ayni.length + ' işlem · ' + tutarYaz(D, topV(ayni))), h('span', null, '›')) : null,
@@ -1533,12 +1535,12 @@
     function mkHrKart(D, r, ad) {
       var d = r.t ? seriTarih(r.t) : null, v = -r.v, sat = function (et, deger) { return h('div', { class: 'rp-sh-r' }, h('span', null, et), h('span', null, deger)); };
       var dig = karsiMetin({ tlN: -r.tl, usd: sayi(r.usd) ? -r.usd : null, altin: sayi(r.alt) ? -r.alt : null });
-      var metin = h('span', { class: 'rp-sh-m', hidden: true }, r.ac || '—'), goster = h('button', { class: 'pn-baglanti', onclick: function () { metin.hidden = false; goster.remove(); } }, 'göster ›');
+      var metin = h('span', { class: 'rp-sh-m' }, r.ac || '—');   // 2.34: banka metni kart açılınca görünür
       var kapat = altSayfa(r.is, [h('div', { class: 'rp-sh-is' }, h('b', null, r.is), h('small', null, d ? d.getUTCDate() + ' ' + AYU[d.getUTCMonth()] + ' ' + d.getUTCFullYear() + ' ' + GUNU[d.getUTCDay()] : 'tarihsiz')),
         h('div', { class: 'rp-sh-t num' + (v < 0 ? ' rp-yesil' : '') }, (v < 0 ? '+' + tl(-v) : tl(v)) + (B.olcu() === 'tl' || B.olcu() === 'reel' ? ' TL' : ''), v < 0 ? h('small', null, ' geri gelen') : null),
         dig ? sat('Öteki ölçüler', dig) : null, sat('Kart / hesap', r.bk || '—'),
         sat('Etiketler', r.et.filter(Boolean).length ? r.et.filter(Boolean).map(function (e) { return h('span', { class: 'rp-et-c' }, e); }) : h('span', { class: 'rp-gri' }, 'etiket yok')),
-        r.pr ? sat('Proje', r.pr) : null, h('div', { class: 'rp-sh-r' }, h('span', null, 'Banka metni'), h('span', null, metin, goster)), r.no ? sat('Satır No', h('span', { class: 'rp-gri num' }, r.no)) : null,
+        r.pr ? sat('Proje', r.pr) : null, h('div', { class: 'rp-sh-r' }, h('span', null, 'Banka metni'), metin), r.no ? sat('Satır No', h('span', { class: 'rp-gri num' }, r.no)) : null,
         h('button', { class: 'rp-bag', onclick: function () { kapat(); cariAc(ad); } }, h('span', null, ad + ' · bütün hareketleri'), h('span', null, '›'))]);
     }
 

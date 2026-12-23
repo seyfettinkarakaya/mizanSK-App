@@ -547,7 +547,7 @@ button.rp-y{min-height:48px;cursor:pointer}
 .rp-sh-t small{font-size:17px;font-weight:600;letter-spacing:0;color:var(--muted)}
 .rp-sh-r{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px;align-items:center;min-height:48px;padding:6px 0;border-top:1px solid var(--line);font-size:16px}
 .rp-sh-r>span:first-child{color:var(--muted)}
-.rp-sh-m{overflow-wrap:anywhere;color:var(--muted)}
+.rp-sh-m{overflow-wrap:anywhere}
 .rp-et-c{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--panel2);margin:2px 6px 2px 0;font-size:15px}
 .rp-bag{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:0 14px;border:0;border-radius:14px;background:var(--panel2);margin-top:10px;font-weight:650;font-size:16px;color:var(--text);text-align:left;cursor:pointer}
 .rp-bag span:last-child{color:var(--muted2);font-size:22px}
