@@ -1073,7 +1073,7 @@
     // ================================================================ Katmanlar (2.29; sunucu 3.87 katman modeli `km`; sahibin 21.12.2026 kararı: ekran ve uyarılar)
     function katman(H) {
       var km = H.R.km; if (!km || !km.katman) return B.panel('km', 'Katmanlar', null, h('div', { class: 'pn-bos' }, 'Katman verisi henüz gelmedi (sunucu 3.87 sonrası ilk özetle gelir).'));
-      var AYU = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], KT = ['Kısa', 'Orta', 'Uzun', 'Mülk'], KRK = { 'Kısa': KR[6], 'Orta': KR[7], 'Uzun': KR[1], 'Mülk': KR[4] }, isoAy = function (t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || '')); return m ? Number(m[3]) + ' ' + AY[Number(m[2]) - 1] + ' ' + m[1] : ''; };
+      var AYU = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'], KT = ['Kısa', 'Orta', 'Uzun', 'Mülk'], KRK = { 'Kısa': KR[6], 'Orta': KR[7], 'Uzun': KR[1], 'Mülk': KR[4] }, isoAy = function (t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || '')); return m ? Number(m[3]) + ' ' + PF_AY[Number(m[2]) - 1] + ' ' + m[1] : ''; };
       var yzd = function (v) { return sayi(v) ? (v < 0 ? '−%' : '%') + (Math.abs(Math.round(v * 1000)) / 10).toLocaleString('tr-TR') : '—'; }, ayM = function (v) { return sayi(v) ? v.toLocaleString('tr-TR', { maximumFractionDigits: 1 }) + ' ay' : '—'; };
       var K0 = km.konut || {}, sn = K0.sonraki, pd = km.pistDurum, pSem = pd === 'kırmızı' ? '▲' : pd === 'sarı' ? '◆' : pd ? '✓' : '';
       // 2.33: açılış kartı (bir büyük sayı, tek cümle, altında dokununca ayrıntıya inen satırlar)
@@ -1303,6 +1303,164 @@
     }
 
     // ================================================================ Yatırım ve emeklilik
+    // ================================================================ Mali › Yatırım › Portföy basamakları (2.36; sunucu 3.91 `pf`; sahip 29–30.12.2026)
+    // Portföy: toplam, hedefte / kaydırma rozeti, hedef oranların yığılmış çubuğu, basamak kartları, basamağı olmayan varlık, kurallar. Düzenle: sıra (oklar) = masrafta bozma sırası,
+    // ad, oran, tür, vade günü, dokunulmaz, listeden enstrüman; toplam 100 değilse kaydedilmez. Enstrüman listesi: gruplu katalog, yeni ekle, dokununca değiştir.
+    var PF_RENK = ['#558DFE', '#23A98A', '#C49115', '#A86CD8', '#D9774B', '#5FB8C9'], PF_TUR = { 'kısa': 'Kısa', orta: 'Orta', uzun: 'Uzun' };
+    var PF_SIRA = ['ilk', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci', 'altıncı', 'yedinci', 'sekizinci', 'dokuzuncu', 'onuncu'];
+    var PF_AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+    function pfRenk(i) { return PF_RENK[i % PF_RENK.length]; }
+    function pfNokta(i) { var e = h('i', { class: 'pf-nokta', 'aria-hidden': 'true' }); e.style.background = pfRenk(i); return e; }
+    function pfYz(v, n) { return sayi(v) ? '%' + (Math.round(v * 100 * Math.pow(10, n || 0)) / Math.pow(10, n || 0)).toLocaleString('tr-TR', { minimumFractionDigits: n || 0, maximumFractionDigits: n || 0 }) : '—'; }
+    function pfTarih(t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || '')); return m ? Number(m[3]) + ' ' + AY[Number(m[2]) - 1] + ' ' + m[1] : ''; }
+    function pfGozden(t) { var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || '')); if (!m) return ''; var son = new Date(Date.UTC(+m[1], +m[2], 0)).getUTCDate(); return Number(m[3]) === son ? PF_AY[Number(m[2]) - 1] + ' ' + m[1] + ' sonu' : pfTarih(t); }
+    function pfSiraAd(n) { return n ? 'Masrafta ' + (PF_SIRA[n - 1] || n + '.') + (n === 1 ? ' bozulan' : '') : 'Dokunulmaz'; }
+    function pfGit(s) { return function () { durum.pf = s; durum.pfT = null; durum.pfE = null; var kap = document.getElementById('ek'); if (kap) kap.scrollTop = 0; ciz('yatirim'); }; }
+    function pfFarkMetni(b) {
+      if (!sayi(b.oran)) return '';
+      var f = b.fark, es0 = es(5000), ne = Math.abs(f) < es0 ? 'hedefle aynı' : 'hedefin ' + kisaTL(Math.abs(f)) + ' ' + (f > 0 ? 'üstünde' : 'altında');
+      return 'Bugün ' + pfYz(b.oran, 1) + ' · ' + ne;
+    }
+    /** Enstrümanın yeri: kalemlerin yerleri (banka), tek kalemde adı enstrümandan farklıysa ad. */
+    function pfYer(e) {
+      var y = []; (e.kalem || []).forEach(function (k) { var x = k.sinif === 'Alacak' ? 'kendi cinsinden' : (k.yer || ''); if (x && y.indexOf(x) < 0) y.push(x); });
+      return (y.length > 2 ? y.slice(0, 2).join(', ') + ' +' + (y.length - 2) : y.join(', ')) || e.aciklama || '';
+    }
+    function portfoy(H, pf) {
+      var B0 = pf.basamaklar || [], kur = !B.kurum(), dur = pf.durum === 'kaydır' ? ['◆', 'kaydırma gerekiyor'] : ['✓', 'hedefte'];
+      var cub = h('div', { class: 'pf-yigin', role: 'img', 'aria-label': 'Hedef oranlar: ' + B0.map(function (b) { return b.sira + '. ' + b.ad + ' ' + pfYz(b.hedef); }).join(', ') });
+      var adl = h('div', { class: 'pf-yigin-ad' });
+      B0.forEach(function (b, i) { var s = h('span', { class: 'pf-dilim' }, b.sira + ' · ' + pfYz(b.hedef)); s.style.flexGrow = String(Math.max(0.0001, b.hedef)); s.style.background = pfRenk(i); cub.appendChild(s); var a = h('span', null, b.ad); a.style.flexGrow = String(Math.max(0.0001, b.hedef)); adl.appendChild(a); });
+      var tr = pf.tarih || {}, tarihler = [tr.karar ? 'Karar ' + pfTarih(tr.karar) : '', tr.kurulus ? 'kuruluş ' + pfTarih(tr.kurulus) : '', tr.gozden ? 'gözden geçirme ' + pfGozden(tr.gozden) : ''].filter(Boolean).join(' · ');
+      var bas = h('section', { class: 'pn-panel pf-bas' }, h('div', { class: 'pf-ust' }, h('div', { class: 'pn-et' }, 'PORTFÖY BASAMAKLARI'), B.rozet(dur[0], dur[1])),
+        h('div', { class: 'pn-buyuk num' }, mkK(pf.toplam)), h('p', { class: 'pf-acik' }, 'Kısa vade, ziynet ve alacaklar. BES, araç ve mülk bu portföyün dışında.'),
+        B0.length ? cub : null, B0.length ? adl : null, tarihler ? h('div', { class: 'pn-not' }, tarihler) : null,
+        kur ? h('div', { class: 'pf-dugmeler' }, h('button', { class: 'pn-btn', onclick: pfGit('duzen') }, 'Basamakları düzenle'), h('button', { class: 'pn-btn', onclick: pfGit('liste') }, 'Enstrüman listesi')) : null);
+      var kartlar = B0.map(function (b, i) {
+        var ust = Math.max(b.hedef * 2, (b.oran || 0) * 1.1, 0.05), olc = h('div', { class: 'km-olcek pf-olcek' }), d = h('i', { class: 'km-dolu' }), c = h('b', { class: 'km-cent' });
+        d.style.width = Math.min(100, (b.oran || 0) / ust * 100) + '%'; d.style.background = pfRenk(i); c.style.left = 'calc(' + Math.min(100, b.hedef / ust * 100) + '% - 1px)'; olc.appendChild(d); olc.appendChild(c);
+        olc.setAttribute('role', 'img'); olc.setAttribute('aria-label', 'bugün ' + pfYz(b.oran, 1) + ', hedef ' + pfYz(b.hedef));
+        var rz = b.asim ? ['◆', (b.fark > 0 ? 'fazla ' : 'eksik ') + kisaTL(Math.abs(b.fark))] : ['✓', 'hedefte'];
+        var ens = (b.enstrumanlar || []).filter(function (e) { return Math.abs(e.deger) >= 0.5; }).sort(function (x, y) { return y.deger - x.deger; }).map(function (e) { return sbSatir(e.ad, pfYer(e) || null, mkK(e.deger)); });
+        return h('section', { class: 'pn-panel pf-kart' + (b.asim ? ' pf-asim' : '') }, h('div', { class: 'pf-ust' }, h('div', null, h('div', { class: 'pn-et' }, pfNokta(i), ' ' + b.sira + '. BASAMAK'), h('h2', { class: 'pf-ad' }, b.ad)),
+          h('div', { class: 'pf-hedef' }, h('b', { class: 'num' }, pfYz(b.hedef)), h('small', null, 'hedef'))),
+          h('div', { class: 'pf-cipler' }, h('span', { class: 'pf-cip' }, (PF_TUR[b.tur] || b.tur || '—') + ' vade'), sayi(b.vade) ? h('span', { class: 'pf-cip' }, 'vade ' + b.vade + ' gün') : null), h('div', { class: 'pn-alt1' }, pfSiraAd(b.masraf)),
+          h('div', { class: 'pf-deger' }, h('div', { class: 'pn-buyuk num' }, mkK(b.deger)), B.rozet(rz[0], rz[1])), olc, h('div', { class: 'pn-not' }, pfFarkMetni(b)),
+          ens.length ? h('div', { class: 'rp-ic' }, ens) : h('div', { class: 'pn-not' }, 'Bu basamakta henüz varlık yok.'));
+      });
+      var bs = pf.basamaksiz || {}, dolu = function (e) { return Math.abs(e.deger) >= 0.5; }, bsl = (bs.enstrumanlar || []).filter(dolu).map(function (e) { return sbSatir(e.ad, (pfYer(e) ? pfYer(e) + ' · ' : '') + 'listede, basamağı yok', mkK(e.deger)); })
+        .concat((bs.eslesmeyen || []).filter(dolu).map(function (k) { return sbSatir(k.ad, (k.yer ? k.yer + ' · ' : '') + 'listede eşi yok', mkK(k.deger)); }));
+      var pBs = h('section', { class: 'pn-panel pf-kart' }, h('div', { class: 'pf-ust' }, h('h2', { class: 'pf-ad' }, 'Basamağı olmayan varlık'), B.rozet(bsl.length ? '◆' : '✓', bsl.length ? mkK(bs.deger) : 'yok')),
+        bsl.length ? [h('p', { class: 'pf-acik' }, 'Bunlar portföy toplamında sayılır ama hiçbir basamağa girmiyor. Enstrüman listesinden basamak seçin ya da eşi olmayan için yeni enstrüman ekleyin.'), h('div', { class: 'rp-ic' }, bsl)]
+          : h('p', { class: 'pf-acik' }, 'Eldeki her varlık listedeki bir enstrümanla ve onun basamağıyla eşleşti. Eşleşmeyen çıkarsa burada görünür.'));
+      var sira = B0.filter(function (b) { return b.masraf; }).map(function (b) { return b.sira + '.'; }), dok = B0.filter(function (b) { return b.dokunulmaz; });
+      var kural = [['Masraf sırası', sira.length ? 'Basamak sırasıyla: önce ' + sira.join(', sonra ') + ' basamak bozulur.' : 'Bozulacak basamak yok.']]
+        .concat(dok.length ? [['Dokunulmaz', dok.map(function (b) { return b.sira + '. basamak'; }).join(', ') + (sayi(dok[0].vade) && dok.length === 1 ? ' vadesine kadar durur.' : ' vadesine kadar durur.')]] : [])
+        .concat((pf.kurallar || []).map(function (x) { var j = String(x).indexOf(':'); return j > 0 ? [x.slice(0, j).trim(), x.slice(j + 1).trim()] : ['', x]; }));
+      var pK = B.panel('pf-kural', 'Kurallar', 'sahibin kararları', [h('div', { class: 'pf-kurallar' }, kural.map(function (k) { return h('div', { class: 'pf-kr' }, h('b', null, k[0]), h('span', null, k[1])); })),
+        h('div', { class: 'pn-not' }, 'Beyaz çizgi hedefi gösterir. Bir basamak hedefinden ' + String(pf.sapma).replace('.', ',') + ' puandan fazla saparsa kartı sararır ve kaç TL kaydırılacağı yazılır.')].concat((pf.notlar || []).map(function (t) { return h('div', { class: 'pn-not' }, t); })));
+      return h('div', { class: 'pf' }, bas, kartlar, pBs, pK);
+    }
+    // ---------------------------------------------------------------- düzenleme (yerel taslak; Kaydet sunucuya portfoyKaydet ile gider)
+    function pfTaslak(pf) {
+      var es0 = {}; (pf.basamaklar || []).forEach(function (b) { es0[b.ad] = []; });
+      (pf.katalog || []).forEach(function (e) { if (e.basamak && es0[e.basamak]) es0[e.basamak].push(e.ad); });
+      return { basamaklar: (pf.basamaklar || []).map(function (b) { return { ad: b.ad, tur: b.tur || 'kısa', vade: sayi(b.vade) ? b.vade : '', hedef: Math.round(b.hedef * 1000) / 10, dokunulmaz: !!b.dokunulmaz, enstrumanlar: es0[b.ad].slice() }; }),
+        sapma: pf.sapma, gozden: (pf.tarih || {}).gozden || '' };
+    }
+    function pfSayiKutu(deger, adim, enAz, enCok, yaz, etiket, onEk) {
+      var inp = h('input', { class: 'pf-sayi num', type: 'number', inputmode: 'decimal', step: String(adim), min: String(enAz), max: String(enCok), value: String(deger === '' ? '' : deger), 'aria-label': etiket });
+      inp.onchange = function () { var v = inp.value === '' ? '' : Number(inp.value); yaz(v); };
+      var art = function (k) { return function () { var v = Number(inp.value) || 0; v = Math.min(enCok, Math.max(enAz, Math.round((v + k * adim) * 10) / 10)); inp.value = String(v); yaz(v); }; };
+      return h('div', { class: 'pf-arti' }, h('button', { class: 'pn-btn pf-pm', 'aria-label': etiket + ' azalt', onclick: art(-1) }, '−'), onEk ? h('span', { class: 'pf-on' }, onEk) : null, inp, h('button', { class: 'pn-btn pf-pm', 'aria-label': etiket + ' artır', onclick: art(1) }, '+'));
+    }
+    function pfDuzen(H, pf) {
+      var T = durum.pfT || (durum.pfT = pfTaslak(pf)), yeniden = function () { ciz('yatirim', true); };
+      var katalog = (pf.katalog || []).map(function (e) { return e.ad; });
+      var top = Math.round(T.basamaklar.reduce(function (t, b) { return t + (Number(b.hedef) || 0); }, 0) * 10) / 10;
+      var kartlar = T.basamaklar.map(function (b, i) {
+        var tas = function (k) { return function () { var L = T.basamaklar, j = i + k; if (j < 0 || j >= L.length) return; var x = L[i]; L[i] = L[j]; L[j] = x; yeniden(); }; };
+        var ad = h('input', { class: 'pf-metin', type: 'text', maxlength: '60', value: b.ad, 'aria-label': (i + 1) + '. basamağın adı' }); ad.onchange = function () { b.ad = ad.value.trim(); };
+        var dk = h('input', { type: 'checkbox', class: 'pf-anahtar', 'aria-label': 'Dokunulmaz' }); dk.checked = !!b.dokunulmaz; dk.onchange = function () { b.dokunulmaz = dk.checked; };
+        var cip = b.enstrumanlar.map(function (e) { return h('button', { class: 'pf-cip pf-cip-x', 'aria-label': e + ' çıkar', onclick: function () { b.enstrumanlar = b.enstrumanlar.filter(function (x) { return x !== e; }); yeniden(); } }, e, h('span', { class: 'pf-x', 'aria-hidden': 'true' }, '×')); });
+        var secici = durum.pfSec === i ? h('div', { class: 'pf-secici' }, katalog.filter(function (e) { return b.enstrumanlar.indexOf(e) < 0; }).map(function (e) {
+          var baska = T.basamaklar.filter(function (x) { return x !== b && x.enstrumanlar.indexOf(e) >= 0; })[0];
+          return h('button', { class: 'pf-cip', onclick: function () { if (baska) baska.enstrumanlar = baska.enstrumanlar.filter(function (x) { return x !== e; }); b.enstrumanlar.push(e); yeniden(); } }, e, baska ? h('small', null, ' (' + baska.ad + ')') : null);
+        }), h('button', { class: 'pf-cip pf-cip-yeni', onclick: function () { durum.pfSec = null; yeniden(); } }, 'Kapat')) : null;
+        return h('section', { class: 'pn-panel pf-kart' }, h('div', { class: 'pf-ust' }, h('div', { class: 'pn-et' }, pfNokta(i), ' ' + (i + 1) + '. BASAMAK'),
+          h('div', { class: 'pf-oklar' }, h('button', { class: 'pn-btn pf-pm', 'aria-label': 'yukarı taşı', disabled: i === 0, onclick: tas(-1) }, '↑'), h('button', { class: 'pn-btn pf-pm', 'aria-label': 'aşağı taşı', disabled: i === T.basamaklar.length - 1, onclick: tas(1) }, '↓'))),
+          ad,
+          h('div', { class: 'pf-satir' }, h('span', null, 'Hedef oran'), pfSayiKutu(b.hedef, 1, 0, 100, function (v) { b.hedef = v; ciz('yatirim', true); }, 'Hedef oran', '%')),
+          h('div', { class: 'pf-satir pf-dik' }, h('span', null, 'Basamak türü'), seg([['kısa', 'Kısa'], ['orta', 'Orta'], ['uzun', 'Uzun']], b.tur, function (t) { b.tur = t; yeniden(); }, 'pf-seg')),
+          h('div', { class: 'pf-satir' }, h('span', null, 'Vade günü'), pfSayiKutu(b.vade, 1, 0, 36500, function (v) { b.vade = v; }, 'Vade günü')),
+          h('label', { class: 'pf-satir' }, h('span', null, 'Dokunulmaz', h('small', null, 'Masraf için bozulmaz, pist ayına girmez')), dk),
+          h('div', { class: 'pf-satir pf-dik' }, h('span', null, 'Enstrümanlar'), h('div', { class: 'pf-cipler' }, cip, durum.pfSec === i ? null : h('button', { class: 'pf-cip pf-cip-yeni', onclick: function () { durum.pfSec = i; yeniden(); } }, '+ Listeden seç')), secici),
+          T.basamaklar.length > 1 ? h('button', { class: 'pf-sil', onclick: function () { T.basamaklar.splice(i, 1); durum.pfSec = null; yeniden(); } }, 'Bu basamağı kaldır') : null);
+      });
+      var gz = h('input', { class: 'pf-metin pf-tarih', type: 'date', value: T.gozden || '', 'aria-label': 'Gözden geçirme günü' }); gz.onchange = function () { T.gozden = gz.value; };
+      var kaydet = function () {
+        if (Math.abs(top - 100) > 0.05) { K.toast('Toplam oran %' + String(top).replace('.', ',') + ': 100 olmalı'); return; }
+        if (!B.izin()) { B.ac(); return; }
+        var d = { basamaklar: T.basamaklar.map(function (b) { return { ad: b.ad, tur: b.tur, vade: b.vade === '' ? '' : Number(b.vade), hedef: Number(b.hedef), dokunulmaz: !!b.dokunulmaz, enstrumanlar: b.enstrumanlar.slice() }; }), sapma: Number(T.sapma), gozden: T.gozden || '' };
+        K.api('portfoyKaydet', d).then(function (r) { if (r && r.kuru) { K.toast('Sunucu kuru çalışıyor: yazılmadı'); return; } durum.pf = null; durum.pfT = null; K.toast(r && r.degisti ? 'Kaydedildi. Rakamlar bir dakika içinde yenilenir.' : 'Değişiklik yok'); ciz('yatirim'); if (r && r.degisti) setTimeout(function () { if (S.ekran === 'yatirim') tazele('yatirim'); }, 60000); },
+          function (e) { K.toast(K.hataMetni(e)); });
+      };
+      var alt = h('section', { class: 'pn-panel pf-kart' },
+        h('div', { class: 'pf-satir' }, h('span', null, 'Toplam oran'), B.rozet(Math.abs(top - 100) <= 0.05 ? '✓' : '▲', '%' + String(top).replace('.', ','))),
+        h('div', { class: 'pf-satir' }, h('span', null, 'Sapma uyarısı (puan)'), pfSayiKutu(T.sapma, 0.5, 0.5, 50, function (v) { T.sapma = v; }, 'Sapma uyarısı')),
+        h('label', { class: 'pf-satir' }, h('span', null, 'Gözden geçirme'), gz));
+      return h('div', { class: 'pf' }, h('button', { class: 'pn-cip-btn rp-cd-sus', onclick: pfGit(null) }, '‹ Portföy'),
+        h('section', { class: 'pn-panel pf-bas' }, h('h2', { class: 'pf-ad' }, 'Basamakları düzenle'), h('p', { class: 'pf-acik' }, 'Basamak sırası masrafta bozma sırasıdır. Oklarla yeri değişir.')),
+        kartlar, h('button', { class: 'pn-btn pf-genis', onclick: function () { T.basamaklar.push({ ad: (T.basamaklar.length + 1) + '. basamak', tur: 'kısa', vade: '', hedef: 0, dokunulmaz: false, enstrumanlar: [] }); yeniden(); } }, '+ Alta yeni basamak ekle'),
+        h('div', { class: 'pn-not' }, 'Basamak sayısında sınır yok; yeni basamak en alta eklenir, okla yukarı taşınır.'), alt,
+        h('button', { class: 'pn-btn pf-genis pf-birincil', onclick: kaydet }, B.izin() ? 'Kaydet' : 'Şifreyle aç ve kaydet'), h('button', { class: 'pn-btn pf-genis', onclick: pfGit(null) }, 'Vazgeç'),
+        h('div', { class: 'pn-not' }, 'Toplam 100 olmadan kaydedilmez. Kaydedince hedefler ve uyarılar yeni değerlere göre hesaplanır; eski değerler olay günlüğünde kalır.'));
+    }
+    // ---------------------------------------------------------------- enstrüman listesi ve formu
+    var PF_ES_TUR = [['fon', 'Fon kodu', 'fon:'], ['sinif', 'Varlık sınıfı', 'sınıf:'], ['birim', 'Birim', 'birim:'], ['alacak', 'Alacak birimi', 'alacak:'], ['ad', 'Varlık adı', 'ad:'], ['elle', 'Elle', '']];
+    function pfEsCoz(s) { s = String(s || '').trim(); if (/[&|]/.test(s)) return { t: 'elle', v: s }; for (var i = 0; i < PF_ES_TUR.length - 1; i++) { var r = new RegExp('^' + PF_ES_TUR[i][2].replace(':', '\\s*:'), 'i'); if (r.test(s) || (PF_ES_TUR[i][0] === 'sinif' && /^s[ıi]n[ıi]f\s*:/i.test(s))) return { t: PF_ES_TUR[i][0], v: s.slice(s.indexOf(':') + 1).trim() }; } return { t: 'elle', v: s }; }
+    function pfListe(H, pf) {
+      var bAd = {}; (pf.basamaklar || []).forEach(function (b, i) { bAd[b.ad] = { i: i, sira: b.sira }; });
+      if (durum.pfE) return pfForm(pf, bAd);
+      var gruplar = [], G = {}; (pf.katalog || []).forEach(function (e) { var g = e.grup || 'Diğer'; if (!G[g]) { G[g] = []; gruplar.push(g); } G[g].push(e); });
+      var kur = !B.kurum();
+      var bolumler = gruplar.map(function (g) {
+        return h('div', null, h('div', { class: 'pf-grup' }, g), h('section', { class: 'pn-panel pf-liste' }, G[g].map(function (e) {
+          var b = e.basamak && bAd[e.basamak], pil = b ? h('span', { class: 'pf-pil' }, pfNokta(b.i), ' ' + b.sira + '. basamak') : h('span', { class: 'pf-pil pf-pil-yok' }, 'basamağı yok');
+          var el = h('div', { class: 'pf-es' }, h('div', { class: 'pf-es-a' }, h('b', null, e.ad), h('small', null, [e.aciklama, Math.abs(e.elde) >= 0.5 ? 'elde var' : 'elde yok'].filter(Boolean).join(' · ') + (e.gecerli ? '' : ' · eşleme tanınmadı'))), pil);
+          return kur ? B.tik(el, function () { durum.pfE = { eski: e.ad, ad: e.ad, grup: e.grup, aciklama: e.aciklama || '', basamak: e.basamak || '', esleme: e.esleme || '' }; ciz('yatirim'); }) : el;
+        })));
+      });
+      return h('div', { class: 'pf' }, h('button', { class: 'pn-cip-btn rp-cd-sus', onclick: pfGit(null) }, '‹ Portföy'),
+        h('section', { class: 'pn-panel pf-bas' }, h('h2', { class: 'pf-ad' }, 'Enstrüman listesi'), h('p', { class: 'pf-acik' }, 'İhtimal dahilindeki her şey buraya eklenir. Basamağı seçilen enstrüman portföyde sayılır; eldeki varlıklar bu listeyle eşleşir.')),
+        bolumler.length ? bolumler : h('div', { class: 'pn-bos' }, 'Liste boş.'),
+        kur ? h('button', { class: 'pn-btn pf-genis pf-birincil', onclick: function () { durum.pfE = { eski: '', ad: '', grup: '', aciklama: '', basamak: '', esleme: 'fon:' }; ciz('yatirim'); } }, '+ Yeni enstrüman ekle') : null,
+        h('div', { class: 'pn-not' }, 'Basamağı olmayan bir enstrüman alınırsa Portföy ekranında “basamağı olmayan varlık” olarak görünür.'));
+    }
+    function pfForm(pf, bAd) {
+      var E = durum.pfE, ec = pfEsCoz(E.esleme), alan = function (et, k, ipucu) { var i = h('input', { class: 'pf-metin', type: 'text', maxlength: k === 'aciklama' ? '120' : '60', value: E[k] || '', placeholder: ipucu || '', 'aria-label': et }); i.onchange = function () { E[k] = i.value.trim(); }; return h('label', { class: 'pf-satir pf-dik' }, h('span', null, et), i); };
+      var deg = h('input', { class: 'pf-metin', type: 'text', maxlength: '200', value: ec.v, 'aria-label': 'Eşleme değeri', placeholder: ec.t === 'fon' ? 'ör. KTV' : ec.t === 'sinif' ? 'ör. Katılım hesabı' : ec.t === 'birim' || ec.t === 'alacak' ? 'TRY, USD, EUR, GAU, XAG ya da maden' : ec.t === 'ad' ? 'varlık adının bir parçası' : 'fon:KOD | birim:USD & sınıf:Döviz' });
+      var esYaz = function () { var t = PF_ES_TUR.filter(function (x) { return x[0] === ec.t; })[0]; E.esleme = (t ? t[2] : '') + deg.value.trim(); }; deg.onchange = esYaz;
+      var bsec = h('select', { class: 'pf-metin', 'aria-label': 'Basamak' }, h('option', { value: '' }, 'Basamağı yok'), (pf.basamaklar || []).map(function (b) { var o = h('option', { value: b.ad }, b.sira + '. ' + b.ad); if (b.ad === E.basamak) o.selected = true; return o; }));
+      bsec.onchange = function () { E.basamak = bsec.value; };
+      var kaydet = function () {
+        esYaz(); if (!E.ad) { K.toast('Ad boş'); return; } if (!B.izin()) { B.ac(); return; }
+        K.api('enstrumanYaz', { ad: E.ad, grup: E.grup, aciklama: E.aciklama, basamak: E.basamak, esleme: E.esleme, eskiAd: E.eski || '' }).then(function (r) {
+          if (r && r.kuru) { K.toast('Sunucu kuru çalışıyor: yazılmadı'); return; }
+          var L = pf.katalog || (pf.katalog = []), x = E.eski ? L.filter(function (z) { return z.ad === E.eski; })[0] : null;
+          if (!x) { x = { elde: 0, gecerli: true }; L.push(x); } x.ad = E.ad; x.grup = E.grup; x.aciklama = E.aciklama; x.basamak = E.basamak; x.esleme = E.esleme; x.gecerli = true;   // yerelde hemen; rakamlar sonraki özetle
+          durum.pfE = null; K.toast('Kaydedildi. Eşleşme bir dakika içinde yenilenir.'); ciz('yatirim'); setTimeout(function () { if (S.ekran === 'yatirim') tazele('yatirim'); }, 60000);
+        }, function (e) { K.toast(K.hataMetni(e)); });
+      };
+      return h('div', { class: 'pf' }, h('button', { class: 'pn-cip-btn rp-cd-sus', onclick: function () { durum.pfE = null; ciz('yatirim'); } }, '‹ Enstrüman listesi'),
+        h('section', { class: 'pn-panel pf-kart' }, h('h2', { class: 'pf-ad' }, E.eski ? E.eski : 'Yeni enstrüman'),
+          alan('Ad', 'ad'), alan('Grup (listedeki başlık)', 'grup', 'ör. TL fonlar'), alan('Açıklama', 'aciklama', 'ör. Kısa vadeli katılım fonu'),
+          h('label', { class: 'pf-satir pf-dik' }, h('span', null, 'Basamak'), bsec),
+          h('div', { class: 'pf-satir pf-dik' }, h('span', null, 'Neyle eşleşir', h('small', null, 'Eldeki varlık satırı bu ölçüyle bu enstrümana bağlanır')),
+            seg(PF_ES_TUR.map(function (x) { return [x[0], x[1]]; }), ec.t, function (t) { var v = deg.value; E.esleme = (PF_ES_TUR.filter(function (x) { return x[0] === t; })[0][2]) + (t === 'elle' ? E.esleme : v); ciz('yatirim', true); }, 'pf-seg pf-seg-cok'), deg),
+          h('button', { class: 'pn-btn pf-genis pf-birincil', onclick: kaydet }, B.izin() ? 'Kaydet' : 'Şifreyle aç ve kaydet'),
+          h('button', { class: 'pn-btn pf-genis', onclick: function () { durum.pfE = null; ciz('yatirim'); } }, 'Vazgeç')));
+    }
     function yatirim(H) {
       var Y0 = M.tablo(H.R, 'yatırım') || [], BS = M.tablo(H.R, 'bes') || [], ytop = function (k) { return topla(Y0, function (r) { return bitis(r[k]); }); };
       var bes = BS.filter(function (r) { return r['Sözleşme'] && !/^Toplam/i.test(String(r['Sözleşme'])); }), btop = function (k) { return topla(bes, function (r) { return bitis(r[k]); }); };
@@ -1317,7 +1475,12 @@
       var tg = {}; Y0.forEach(function (r) { tg[r['Tür']] = (tg[r['Tür']] || 0) + bitis(r['Değer']); });
       var pY = B.panel('genis', 'Yatırımlar', BA(), [yatay(Object.keys(tg).filter(function (k) { return Math.abs(tg[k]) >= 0.5; }).map(function (k) { return { ad: k, v: tg[k] }; }).sort(function (a, b) { return b.v - a.v; }), function (v) { return bin(v) || '0'; }), matris({ bas: ['Araç', 'Adet', 'Maliyet', 'Değer', 'Fark', 'Fark %', 'Bu yıl kâr', 'Doğrulama'], sat: ys, etiket: 'Yatırımlar' }),
         h('div', { class: 'pn-not' }, 'Bu yıl kâr: bu yıl satılanların FIFO kârı (eldeki adet sıfır olsa da). ✓: hesap bakiyesi defterle tuttu.' + (ysG ? ' Bu yıl hareketi olmayan ' + ysG + ' boş araç listede yok.' : '') + (B.olcu() !== 'tl' ? ' Maliyet, değer ve fark TL tutarlarının bugünün ' + (B.olcu() === 'reel' ? 'TÜFE’siyle' : 'kuruyla') + ' karşılığıdır; ' + (B.olcu() === 'reel' ? 'reel' : B.olcu() === 'usd' ? 'dolar' : 'altın') + ' cinsinden getiriyi göstermez.' : ''))]);
-      return h('div', null, serit, pY);
+      // 2.36 (sunucu 3.91): üç bölüm: Portföy (basamaklar; varsayılan), Kalemler (bugünkü tablo), Kazanç (bugünkü göstergeler)
+      var pf = H.R.pf, sek = pf ? (durum.pfSek || 'portfoy') : 'kalem';
+      if (pf && durum.pf === 'duzen' && !B.kurum()) return pfDuzen(H, pf);
+      if (pf && durum.pf === 'liste') return pfListe(H, pf);
+      var ust = pf ? seg([['portfoy', 'Portföy'], ['kalem', 'Kalemler'], ['kazanc', 'Kazanç']], sek, function (k) { durum.pfSek = k; ciz('yatirim'); }, 'pf-bolum') : null;
+      return h('div', null, ust, sek === 'portfoy' ? portfoy(H, pf) : sek === 'kazanc' ? serit : pY);
     }
     /** 2.25: Mali › BES: sözleşme sözleşme bireysel emeklilik (maaş kesintisini ele veren "bu yıl katkı" izinsiz yok). */
     function bes(H) {
