@@ -720,3 +720,6 @@ button.pf-cip{min-height:48px;cursor:pointer}
 .pf-pil-yok{color:var(--muted)}
 @media (min-width:1100px){.pf{display:grid;grid-template-columns:1fr 1fr;align-items:start}.pf>.pf-bas,.pf>.pn-cip-btn,.pf>.pf-genis,.pf>.pn-not,.pf>div:not(.pn-panel){grid-column:1/-1}}
 .pf-x{margin-left:8px;color:var(--muted)}
+/* 2.37: kaydederken düğme meşgul; kayıt sonrası bekleyen notu */
+.pf-genis[disabled] { opacity: .6; cursor: progress; }
+.pf-bek { border-left: 3px solid #23A98A; padding-left: 10px; color: #E6F2EE; }
