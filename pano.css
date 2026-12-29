@@ -668,3 +668,55 @@ button.rp-y{min-height:48px;cursor:pointer}
 .rp-pl-yil{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;padding:14px 0 4px;border-bottom:1px solid var(--line);font-size:17px}
 .rp-pl-yil span{color:var(--muted);font-size:15px}
 .rp-gov .rp-sira0{order:0}
+
+/* ---------------------------------------------------------------- 2.36 Mali › Yatırım › Portföy basamakları (sunucu 3.91). Basamak renkleri koyu zeminde ≥3:1 ve birbirinden ayırt edilir. */
+.pf-bolum{margin-bottom:12px}
+.pf{display:flex;flex-direction:column;gap:12px}
+.pf .pn-panel{margin:0}
+.pf-ust{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.pf-ad{font-size:19px;font-weight:700;margin:2px 0 0}
+.pf-acik{font-size:15px;color:var(--muted);margin:6px 0 0;line-height:1.45}
+.pf-nokta{display:inline-block;width:10px;height:10px;border-radius:50%;vertical-align:middle}
+.pf-yigin{display:flex;height:34px;border-radius:9px;overflow:hidden;margin-top:14px;gap:2px}
+.pf-dilim{display:flex;align-items:center;justify-content:center;min-width:0;font-size:15px;font-weight:700;color:#0E1116;white-space:nowrap;overflow:hidden}
+.pf-yigin-ad{display:flex;gap:2px;margin-top:4px}
+.pf-yigin-ad span{min-width:0;font-size:15px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.pf-dugmeler{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.pf-hedef{text-align:right}.pf-hedef b{display:block;font-size:24px}.pf-hedef small{font-size:15px;color:var(--muted)}
+.pf-cipler{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.pf-cip{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:15px;color:var(--text)}
+button.pf-cip{min-height:48px;cursor:pointer}
+.pf-cip small{color:var(--muted);font-size:15px}
+.pf-cip-yeni{color:var(--acc);border-style:dashed}
+.pf-deger{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;flex-wrap:wrap}
+.pf-olcek{margin-top:12px}
+.pf-asim{box-shadow:inset 3px 0 0 var(--sari)}
+.pf-kurallar{display:flex;flex-direction:column;gap:10px}
+.pf-kr{display:flex;flex-direction:column;gap:2px;font-size:16px;line-height:1.45}
+.pf-kr b{font-weight:700}.pf-kr span{color:var(--muted)}
+.pf-satir{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;margin-top:10px;font-size:16px}
+.pf-satir small{display:block;font-size:15px;color:var(--muted)}
+.pf-dik{flex-direction:column;align-items:stretch}
+.pf-metin{width:100%;min-height:48px;padding:0 12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;font-size:17px;margin-top:8px;box-sizing:border-box}
+.pf-tarih{width:auto;margin-top:0}
+.pf-arti{display:flex;align-items:center;gap:6px}
+.pf-pm{min-width:48px;justify-content:center;font-size:20px;padding:0}
+.pf-pm[disabled]{opacity:.4;cursor:default}
+.pf-sayi{width:84px;min-height:48px;text-align:center;border-radius:12px;background:var(--panel2);border:1px solid var(--line);color:var(--text);font:inherit;font-size:17px}
+.pf-on{color:var(--muted);font-size:16px}
+.pf-oklar{display:flex;gap:6px}
+.pf-anahtar{width:28px;height:28px;accent-color:var(--acc)}
+.pf-seg{margin-top:8px}.pf-seg-cok{flex-wrap:wrap}
+.pf-secici{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding:10px;border-radius:12px;border:1px dashed var(--line)}
+.pf-sil{margin-top:12px;min-height:48px;background:none;border:0;color:#FF8A8A;font-size:15px;font-weight:600;text-align:left;padding:0}
+.pf-genis{width:100%;justify-content:center}
+.pf-birincil{background:var(--acc);color:#0E1116;border-color:var(--acc)}
+.pf-grup{font-size:15px;font-weight:700;color:var(--muted2);letter-spacing:.06em;text-transform:uppercase;padding:6px 4px 0}
+.pf-liste{padding:4px 18px}
+.pf-es{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pf-es:last-child{border-bottom:0}
+.pf-es-a{display:flex;flex-direction:column;min-width:0}.pf-es-a b{font-size:17px}.pf-es-a small{font-size:15px;color:var(--muted)}
+.pf-pil{flex:none;display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--panel2);font-size:15px;white-space:nowrap}
+.pf-pil-yok{color:var(--muted)}
+@media (min-width:1100px){.pf{display:grid;grid-template-columns:1fr 1fr;align-items:start}.pf>.pf-bas,.pf>.pn-cip-btn,.pf>.pf-genis,.pf>.pn-not,.pf>div:not(.pn-panel){grid-column:1/-1}}
+.pf-x{margin-left:8px;color:var(--muted)}

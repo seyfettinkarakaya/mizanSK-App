@@ -4,7 +4,7 @@
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.35';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.36';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -49,7 +49,7 @@
     desteklenmiyor: 'Bu işlem yeni defter düzeninde yok', guncel: 'Bildirim güncellendi: yeniden bak', gecersiz: 'Bildirim geçersiz kaldı: koşul kalktı', neden: 'Ret nedeni seç', yetki: 'Bu anahtarla yalnız Pano açılır', pano_yok: 'Pano henüz hazır değil: sunucu bir sonraki turda yazar' };
 
   // Yeniden deneme YALNIZ okuma eylemlerinde: yazan eylem ikinci kez gönderilirse çift kayıt düşer.
-  var OKUMA_ = { sorular: 1, durum: 1, ping: 1, paraPlanlar: 1, haftaOnay: 1, acilisBilgi: 1, pano: 1, kurumOnay: 1 }, YAZAN_ = { bol: 1, cevapla: 1, cevaplaToplu: 1, geriAl: 1, ekle: 1, onaylaToplu: 1, apiKapat: 1, karar: 1, paraSec: 1, haftaOnayla: 1, haftaGeriAl: 1, acilisYaz: 1 };
+  var OKUMA_ = { sorular: 1, durum: 1, ping: 1, paraPlanlar: 1, haftaOnay: 1, acilisBilgi: 1, pano: 1, kurumOnay: 1 }, YAZAN_ = { bol: 1, cevapla: 1, cevaplaToplu: 1, geriAl: 1, ekle: 1, onaylaToplu: 1, apiKapat: 1, karar: 1, paraSec: 1, haftaOnayla: 1, haftaGeriAl: 1, acilisYaz: 1, portfoyKaydet: 1, enstrumanYaz: 1 };
   var UZUN_ = { cevaplaToplu: 150000, onaylaToplu: 120000, bol: 60000, sorular: 60000, durum: 60000, paraPlanlar: 60000, paraSec: 90000, haftaOnay: 60000, haftaOnayla: 90000, pano: 90000 };
   var PIN_DISI_ = { gizliAc: 1, ping: 1, pinKur: 1 }, MESGUL_BEKLE_ = [3000, 6000, 10000, 15000];   // 2.17: şifre bu eylemlerde isteğe eklenmez; meşgulde bekleme sırası
   function bekle(ms) { return new Promise(function (coz) { setTimeout(coz, ms); }); }
