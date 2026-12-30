@@ -4,7 +4,7 @@
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.38';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.39';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -26,7 +26,8 @@
     yuz: '<path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3"/><circle cx="9" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r=".9" fill="currentColor" stroke="none"/><path d="M12 10v3h-1M9 15.5c.8 1 1.8 1.5 3 1.5s2.2-.5 3-1.5"/>',
     uyari: '<path d="M12 4l9 16H3z"/><path d="M12 10v4"/>', ara: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>', sag: '<path d="M9 6l6 6-6 6"/>', not: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8 9h8M8 13h5"/>', geri: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-4"/>',
     bugun: '<path d="M4 16a8 8 0 0 1 16 0"/><path d="M12 16l4.2-4.2"/><circle cx="12" cy="16" r="1.3" fill="currentColor" stroke="none"/><path d="M4 20h16"/>',   // 2.20: Pano › Bugün
-    nereye: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l7.8 4.5"/>',                                                                                // 2.20: Pano › Nereye
+    nereye: '<circle cx="12" cy="12" r="9"/><path d="M12 3v9l7.8 4.5"/>',
+    portfoy: '<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 2.8A9 9 0 0 1 21.2 9H15z"/>',   // 2.39: hızlı erişim · Portföy                                                                                // 2.20: Pano › Nereye
     // 2.22: başlık (yenile, İşler); 2.25: alt çubukta Şelale ve Diğer (kademeler numarayla)
     selale: '<rect x="3.5" y="4" width="6" height="4" rx="1"/><rect x="9.5" y="10" width="5.5" height="4" rx="1"/><rect x="15" y="16" width="5.5" height="4" rx="1"/>',
     varlik: '<rect x="3" y="6" width="18" height="13" rx="2.5"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.3" fill="currentColor" stroke="none"/>',
@@ -1114,7 +1115,8 @@
   /** Yan menüde ekranın düğmesi, alt çubukta grubunun düğmesi yanar (İşler ekranlarında Diğer); yanan düğme yana kayan çubukta ortaya gelir. Rapor ekranında kabuk genişler. */
   function navIsaret() {
     var ad = S.ekran, g = pano().grupBul(ad), alt = g ? g[0] : null;
-    document.querySelectorAll('.nav button').forEach(function (b) { var on = b.dataset.g ? b.dataset.g === alt : b.dataset.ad === ad; b.classList.toggle('on', on); if (b.dataset.g) b.setAttribute('aria-current', on ? 'page' : 'false'); });
+    document.querySelectorAll('.nav button.nav-k').forEach(function (b) { var on = b.dataset.k === ad; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });   // 2.39
+    document.querySelectorAll('.nav button:not(.nav-k)').forEach(function (b) { var on = b.dataset.g ? b.dataset.g === alt : b.dataset.ad === ad; b.classList.toggle('on', on); if (b.dataset.g) b.setAttribute('aria-current', on ? 'page' : 'false'); });
     var on = document.querySelector('.nav button.nav-g.on'), nv = on && on.parentNode;
     if (on && nv.scrollWidth > nv.clientWidth + 2) { var r = on.getBoundingClientRect(), n = nv.getBoundingClientRect(); nv.scrollLeft += (r.left + r.width / 2) - (n.left + n.width / 2); }
     app.classList.toggle('pn-mod', panoEkrani(ad));
@@ -1207,8 +1209,13 @@
       return h('button', { 'data-g': g[0], class: 'nav-g' + (g[2] ? ' kr kr' + g[2] : ''), onclick: function () { git((S.grupSon && S.grupSon[g[0]]) || g[1][0][0]); } },
         h('span', { class: 'ikk' }, no(g) || ic(g[0] === 'Şelale' ? 'selale' : 'tumu', 24)), h('span', { class: 'nav-ad' }, g[0]));
     }
+    function hizliDugme(x) {                                                                     // 2.39 (sahip 30.12): Portföy ve Masraf, telefonda alt çubuğun solunda sabit, bilgisayarda yan menünün başında
+      return h('button', { 'data-k': x[0], class: 'nav-k', 'aria-label': x[1] + ' (hızlı erişim)', onclick: function () { pano().hizliHazirla(x[0]); git(x[0]); } },
+        h('span', { class: 'ikk' }, ic(x[2], 24)), h('span', { class: 'nav-ad' }, x[1]));
+    }
+    var HZ = pano().hizli(), hizli = HZ.length ? h('div', { class: 'nav-hz', role: 'group', 'aria-label': 'Hızlı erişim' }, h('div', { class: 'nav-grup nav-hz-bas' }, 'Hızlı erişim'), HZ.map(hizliDugme)) : null;
     var L = pano().ekranlar(), gruplar = L.map(function (g) { return [h('div', { class: 'nav-grup' + (g[2] ? ' kr kr' + g[2] : '') }, no(g), g[0])].concat(g[1].map(dugme)); });
-    app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav' + (kurum ? ' nav-kurum' : ''), 'aria-label': 'Menü' }, L.map(altDugme), gruplar));
+    app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav' + (kurum ? ' nav-kurum' : ''), 'aria-label': 'Menü' }, hizli, L.map(altDugme), gruplar));
     navIsaret(); yenile();
     if (!kurum) kurumIstekBak();                                                                 // 2.21: iş bilgisayarı maaşlı görünüm istedi mi
   }
