@@ -759,3 +759,36 @@ button.pf-cip{min-height:48px;cursor:pointer}
 .pf-pv{container-type:inline-size}
 @media (min-width:1100px){.pf>.pf-pv{grid-column:1/-1}}
 @container (min-width:860px){.pf-pv-genis{display:block}.pf-pv-dar,.pf-pv-liste{display:none}}
+
+/* 2.39 hızlı erişim (sahip 30.12: portföy ve masraf en önemli iki konu): telefonda alt çubuğun solunda sabit iki düğme, bilgisayarda yan menünün başında;
+ * açılışın (Şelale) en üstünde iki büyük kart. */
+.nav-hz{display:flex;flex:none}
+@media (max-width:1099px){
+  .nav-hz{position:sticky;left:0;z-index:2;background:var(--panel);border-right:1px solid var(--line);box-shadow:6px 0 8px -6px rgba(0,0,0,.6)}
+  .nav button.nav-k{display:flex;flex:0 0 80px;position:relative;gap:3px;color:var(--text);font-weight:600}
+  .nav button.nav-k .ikk{color:var(--acc)}
+  .nav button.nav-k.on{color:var(--acc);font-weight:700}
+  .nav button.nav-k.on::before{content:'';position:absolute;top:0;left:14px;right:14px;height:3px;border-radius:0 0 3px 3px;background:var(--acc)}
+}
+@media (min-width:1100px){
+  .nav-hz{flex-direction:column;gap:2px;padding-bottom:8px;margin-bottom:6px;border-bottom:1px solid var(--line)}
+  .nav-hz .nav-hz-bas{padding-top:2px}
+  .nav button.nav-k{font-weight:700;color:var(--text)}
+  .nav button.nav-k .ikk{order:0;margin-left:0;color:var(--acc)}
+  .nav button.nav-k .ikk .ic{display:inline-flex}
+}
+.hz-iki{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-bottom:12px}
+@media (min-width:760px){.hz-iki:not(.hz-tek){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:1100px){.hz-iki{gap:14px;margin-bottom:14px}}
+.hz-kart{cursor:pointer;margin:0}
+.hz-pf{box-shadow:inset 4px 0 0 var(--acc)}
+.hz-ms{box-shadow:inset 4px 0 0 var(--kr)}
+.hz-et{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;padding:0;background:none;border:0;color:var(--text);font-size:20px;font-weight:700;text-align:left;cursor:pointer}
+.hz-ok{color:var(--muted2);font-size:26px;line-height:1}
+.hz-deger{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;margin:2px 0 4px}
+.hz-yigin{height:16px;margin:10px 0 8px}
+.hz-adlar{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:15px;color:var(--muted)}
+.hz-adlar>span{white-space:nowrap}
+.hz-adlar b{color:var(--text);font-weight:700}
+.hz-adlar small{display:inline;font-size:15px;color:var(--muted2)}
+.hz-ms .pn-c,.hz-ms [class*=pn-cubuk]{margin:8px 0}
