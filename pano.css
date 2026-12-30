@@ -723,3 +723,39 @@ button.pf-cip{min-height:48px;cursor:pointer}
 /* 2.37: kaydederken düğme meşgul; kayıt sonrası bekleyen notu */
 .pf-genis[disabled] { opacity: .6; cursor: progress; }
 .pf-bek { border-left: 3px solid #23A98A; padding-left: 10px; color: #E6F2EE; }
+/* 2.38 portföy pastası */
+.pf-pv-ciper{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;font-size:15px;color:var(--muted)}
+.pf-pv-cip b{color:var(--text);font-weight:700}
+.pf-pv-cip small{font-size:15px}
+.pf-pv-asim b{color:#F2B544}
+.pf-pv-vn{border:1px solid rgba(255,255,255,.25)}
+.pf-pv-genis{display:none;width:100%;max-width:1000px;height:auto;margin:10px auto 0}
+.pf-pv-dar{display:block;width:100%;max-width:340px;height:auto;margin:12px auto 4px}
+.pf-pv-d{stroke:var(--panel);stroke-width:2;cursor:pointer;transition:opacity .15s}
+.pf-pv-al{opacity:.42}
+.pf-pv-d.pf-pv-sec{stroke:#fff;stroke-width:3}
+.pf-pv-v{stroke:var(--panel);stroke-width:1.5}
+.pf-pv-top{font-size:38px;font-weight:700;fill:#f4f4f4}
+.pf-pv-alt{font-size:19px;fill:#bdbdbd}
+.pf-pv-cz{fill:none;stroke-width:1.6;opacity:.85}
+.pf-pv-cz.pf-pv-sec{stroke-width:3;opacity:1}
+.pf-pv-e1{font-size:22px;font-weight:700;fill:#f2f2f2}
+.pf-pv-e2{font-size:21px;fill:#e6e6e6}
+.pf-pv-e3{font-size:19px;fill:#bdbdbd}
+.pf-pv-liste{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.pf-pv-sat{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 8px;background:none;border:0;border-radius:8px;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.pf-pv-sat.pf-pv-sec{background:rgba(255,255,255,.08)}
+.pf-pv-sad{flex:1;min-width:0;display:flex;flex-direction:column}
+.pf-pv-sad b{font-size:17px;font-weight:600}
+.pf-pv-sad small,.pf-pv-sdeg small{font-size:15px;color:var(--muted)}
+.pf-pv-sdeg{display:flex;flex-direction:column;align-items:flex-end}
+.pf-pv-sdeg b{font-size:17px}
+.pf-pv-ket{margin-top:16px}
+.pf-pv-kurum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:8px}
+.pf-pv-ku{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border-radius:10px;background:rgba(255,255,255,.05)}
+.pf-pv-ku span{font-size:15px;color:var(--muted)}
+.pf-pv-ku b{font-size:22px;font-weight:700}
+.pf-pv-ku small{font-size:15px;color:var(--muted)}
+.pf-pv{container-type:inline-size}
+@media (min-width:1100px){.pf>.pf-pv{grid-column:1/-1}}
+@container (min-width:860px){.pf-pv-genis{display:block}.pf-pv-dar,.pf-pv-liste{display:none}}

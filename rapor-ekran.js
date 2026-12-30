@@ -1306,7 +1306,7 @@
     // ================================================================ Mali › Yatırım › Portföy basamakları (2.36; sunucu 3.91 `pf`; sahip 29–30.12.2026)
     // Portföy: toplam, hedefte / kaydırma rozeti, hedef oranların yığılmış çubuğu, basamak kartları, basamağı olmayan varlık, kurallar. Düzenle: sıra (oklar) = masrafta bozma sırası,
     // ad, oran, tür, vade günü, dokunulmaz, listeden enstrüman; toplam 100 değilse kaydedilmez. Enstrüman listesi: gruplu katalog, yeni ekle, dokununca değiştir.
-    var PF_RENK = ['#558DFE', '#23A98A', '#C49115', '#A86CD8', '#D9774B', '#5FB8C9'], PF_TUR = { 'kısa': 'Kısa', orta: 'Orta', uzun: 'Uzun' };
+    var PF_RENK = ['#4A93EE', '#E8702F', '#1EAB8D', '#D49A16', '#E0558F', '#9C7BE0', '#5FB8C9'], PF_TUR = { 'kısa': 'Kısa', orta: 'Orta', uzun: 'Uzun' };
     var PF_SIRA = ['ilk', 'ikinci', 'üçüncü', 'dördüncü', 'beşinci', 'altıncı', 'yedinci', 'sekizinci', 'dokuzuncu', 'onuncu'];
     var PF_AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
     function pfRenk(i) { return PF_RENK[i % PF_RENK.length]; }
@@ -1359,6 +1359,93 @@
       var y = []; (e.kalem || []).forEach(function (k) { var x = k.sinif === 'Alacak' ? 'kendi cinsinden' : (k.yer || ''); if (x && y.indexOf(x) < 0) y.push(x); });
       return (y.length > 2 ? y.slice(0, 2).join(', ') + ' +' + (y.length - 2) : y.join(', ')) || e.aciklama || '';
     }
+    // ---------------------------------------------------------------- pasta (2.38, sahip 30.12: "bunu mobil uygulamaya da koyalım, gerçek rakamlara dayalı olsun")
+    /** Dilimler: basamak sırasıyla, basamağın içinde büyükten küçüğe enstrüman; alacak enstrümanı soluk. */
+    function pfDilimler(pf) {
+      var L = [];
+      (pf.basamaklar || []).forEach(function (b, bi) {
+        (b.enstrumanlar || []).filter(function (e) { return e.deger >= 0.5; }).map(function (e) { var K = e.kalem || []; return { e: e, al: K.length > 0 && K.every(function (k) { return k.alacak || k.sinif === 'Alacak'; }) }; })
+          .sort(function (x, y) { return (x.al ? 1 : 0) - (y.al ? 1 : 0) || y.e.deger - x.e.deger; }).forEach(function (o) {   // elde önce, alacak basamağın sonunda
+          var e = o.e, K = e.kalem || [], al = K.length > 0 && K.every(function (k) { return k.alacak || k.sinif === 'Alacak'; });
+          L.push({ bi: bi, b: b, e: e, ad: e.ad, deger: e.deger, alacak: al, yer: al ? 'alacak' : pfYer(e), vade: e.vade || '' });
+        });
+      });
+      return L;
+    }
+    function pfYay(cx, cy, r0, r1, a0, a1) {
+      var p = function (r, a) { return B.yuvarla(cx + r * Math.sin(a)) + ' ' + B.yuvarla(cy - r * Math.cos(a)); }, buyuk = a1 - a0 > Math.PI ? 1 : 0;
+      if (a1 - a0 >= 2 * Math.PI - 1e-6) a1 = a0 + 2 * Math.PI - 1e-4;
+      return 'M' + p(r1, a0) + ' A' + r1 + ' ' + r1 + ' 0 ' + buyuk + ' 1 ' + p(r1, a1) + ' L' + p(r0, a1) + ' A' + r0 + ' ' + r0 + ' 0 ' + buyuk + ' 0 ' + p(r0, a0) + ' Z';
+    }
+    var PF_VADE_RENK = { 'kısa': '#E4E4E4', orta: '#B4B4B4', uzun: '#8A8A8A' };
+    function pfPasta(pf) {
+      var D = pfDilimler(pf), T = D.reduce(function (t, d) { return t + d.deger; }, 0);
+      if (!(T > 0)) return null;
+      var pv = null, sec = function (i) { return function () { if (pv) pv.querySelectorAll('[data-pfd]').forEach(function (x) { x.classList.toggle('pf-pv-sec', x.getAttribute('data-pfd') === String(i) && !x.classList.contains('pf-pv-sec')); }); }; };
+      var a = 0; D.forEach(function (d) { d.a0 = a; a += d.deger / T * 2 * Math.PI; d.a1 = a; d.am = (d.a0 + d.a1) / 2; d.pay = d.deger / T; });
+      var halka = function (cx, cy, R) {
+        var g = B.sv('g', null), w = R * 0.3, ri = R - w - R * 0.1, wi = R * 0.07;
+        D.forEach(function (d, i) { var p = B.sv('path', { d: pfYay(cx, cy, R - w, R, d.a0, d.a1), class: 'pf-pv-d' + (d.alacak ? ' pf-pv-al' : ''), fill: pfRenk(d.bi), 'data-pfd': String(i) }); p.addEventListener('click', sec(i)); p.appendChild(B.sv('title', null, d.ad + ' ' + pfYz(d.pay, 1))); g.appendChild(p); });
+        (pf.basamaklar || []).forEach(function (b, bi) { var X = D.filter(function (d) { return d.bi === bi; }); if (!X.length) return; g.appendChild(B.sv('path', { d: pfYay(cx, cy, ri - wi, ri, X[0].a0, X[X.length - 1].a1), class: 'pf-pv-v', fill: PF_VADE_RENK[b.tur] || PF_VADE_RENK.uzun })); });
+        g.appendChild(B.sv('text', { class: 'pf-pv-top num', x: cx, y: cy + R * 0.02, 'text-anchor': 'middle' }, mkK(T)));
+        g.appendChild(B.sv('text', { class: 'pf-pv-alt', x: cx, y: cy + R * 0.2, 'text-anchor': 'middle' }, 'portföy'));
+        return g;
+      };
+      // vade özeti (iç halka) ve basamak başına gerçek pay / hedef
+      var vd = {}; (pf.basamaklar || []).forEach(function (b) { var t = b.tur || 'uzun'; vd[t] = (vd[t] || 0) + (b.deger || 0); });
+      var vadeS = ['kısa', 'orta', 'uzun'].filter(function (t) { return vd[t] > 0.5; }).map(function (t) { var i = h('i', { class: 'pf-nokta pf-pv-vn', 'aria-hidden': 'true' }); i.style.background = PF_VADE_RENK[t]; return h('span', { class: 'pf-pv-cip' }, i, ' ' + PF_TUR[t] + ' vade ', h('b', { class: 'num' }, pfYz(vd[t] / T)), ' · ' + mkK(vd[t])); });
+      var basS = (pf.basamaklar || []).map(function (b, bi) { return h('span', { class: 'pf-pv-cip' + (b.asim ? ' pf-pv-asim' : '') }, pfNokta(bi), ' ' + b.ad + ' ', h('b', { class: 'num' }, pfYz(b.oran)), h('small', null, ' hedef ' + pfYz(b.hedef))); });
+      // geniş ekran: halka ortada, etiketler kendi tarafında, çizgiyle bağlı; küçük dilimler (%1,5 altı) tarafının "Küçük kalemler" etiketinde
+      var W = 1000, R = 150, cx = W / 2, sat = 25, yan = { sag: [], sol: [] }, kucuk = { sag: [], sol: [] };
+      D.forEach(function (d, i) { d.i = i; d.t = Math.sin(d.am) >= 0 ? 'sag' : 'sol'; (d.pay >= 0.015 ? yan : kucuk)[d.t].push(d); });
+      var etiket = function (d) { d.satir = [d.ad, mkK(d.deger), [d.yer, d.vade ? 'vade ' + d.vade : ''].filter(Boolean).join(' · ')].filter(Boolean); d.yuk = d.satir.length * sat + 16; return d; };
+      yan.sag.forEach(etiket); yan.sol.forEach(etiket);
+      ['sag', 'sol'].forEach(function (t) {
+        var K = kucuk[t]; if (!K.length) return;
+        var top = K.reduce(function (x, d) { return x + d.deger; }, 0), adl = K.map(function (d) { return d.ad; });
+        var g = { i: K[0].i, bi: K[0].bi, alacak: false, am: K.reduce(function (x, d) { return x + d.am; }, 0) / K.length, pay: top / T, kume: K, satir: ['Küçük kalemler', mkK(top), adl.length > 3 ? adl.slice(0, 3).join(', ') + ' +' + (adl.length - 3) : adl.join(', ')] };
+        g.yuk = g.satir.length * sat + 16; yan[t].push(g);
+      });
+      var yer = function (L) {
+        L.sort(function (x, y) { return Math.cos(y.am) - Math.cos(x.am); });
+        L.forEach(function (d) { d.ist = -Math.cos(d.am) * (R + 40) - d.yuk / 2; });
+        var y = -Infinity; L.forEach(function (d) { d.y = Math.max(d.ist, y); y = d.y + d.yuk; });   // aşağı it
+        var kay = L.reduce(function (t, d) { return t + (d.y - d.ist); }, 0) / Math.max(1, L.length); L.forEach(function (d) { d.y -= kay; });   // yığını istenen yerlerin ortasına al
+        y = -Infinity; L.forEach(function (d) { d.y = Math.max(d.y, y); y = d.y + d.yuk; });
+        return L.length ? { ust: L[0].y, alt: y } : { ust: 0, alt: 0 };
+      };
+      var s1 = yer(yan.sag), s2 = yer(yan.sol), ust = Math.min(-R - 20, s1.ust, s2.ust), alt = Math.max(R + 20, s1.alt, s2.alt), Hh = Math.ceil(alt - ust + 20), cy = -ust + 10;
+      var svg = B.sv('svg', { class: 'pf-pv-genis', viewBox: '0 0 ' + W + ' ' + Hh, role: 'img', 'aria-label': 'Portföy dağılımı' });
+      svg.appendChild(halka(cx, cy, R));
+      [['sag', 1], ['sol', -1]].forEach(function (t) {
+        yan[t[0]].forEach(function (d) {
+          var yo = cy + d.y + d.yuk / 2 - 8, x0 = cx + (R + 2) * Math.sin(d.am), y0 = cy - (R + 2) * Math.cos(d.am), xe = cx + t[1] * (R + 46), xt = cx + t[1] * (R + 78);
+          var c = B.sv('polyline', { class: 'pf-pv-cz', points: [B.yuvarla(x0), B.yuvarla(y0), B.yuvarla(xe), B.yuvarla(yo), B.yuvarla(xt - t[1] * 10), B.yuvarla(yo)].join(' '), stroke: d.kume ? '#8792A2' : pfRenk(d.bi), 'data-pfd': d.kume ? null : String(d.i) }); svg.appendChild(c);
+          svg.appendChild(B.sv('rect', { x: t[1] > 0 ? xt - 6 : xt + 2, y: B.yuvarla(cy + d.y), width: 4, height: d.yuk - 16, fill: d.kume ? '#8792A2' : pfRenk(d.bi), class: d.alacak ? 'pf-pv-al' : null }));
+          var an = t[1] > 0 ? 'start' : 'end', x = t[1] > 0 ? xt + 8 : xt - 8;
+          d.satir.forEach(function (m, j) { svg.appendChild(B.sv('text', { class: j === 0 ? 'pf-pv-e1' : j === 1 ? 'pf-pv-e2 num' : 'pf-pv-e3', x: x, y: B.yuvarla(cy + d.y + 20 + j * sat), 'text-anchor': an }, m)); });
+          svg.appendChild(B.sv('text', { class: 'pf-pv-e1 num', x: t[1] > 0 ? W - 6 : 6, y: B.yuvarla(cy + d.y + 20), 'text-anchor': t[1] > 0 ? 'end' : 'start' }, pfYz(d.pay, 1)));
+        });
+      });
+      // dar ekran: halka, altında aynı sırada liste
+      var dar = B.sv('svg', { class: 'pf-pv-dar', viewBox: '0 0 340 340', role: 'img', 'aria-label': 'Portföy dağılımı' }); dar.appendChild(halka(170, 170, 160));
+      var liste = h('div', { class: 'pf-pv-liste' }, D.map(function (d) {
+        var n = h('i', { class: 'pf-nokta' + (d.alacak ? ' pf-pv-al' : ''), 'aria-hidden': 'true' }); n.style.background = pfRenk(d.bi);
+        var r = h('button', { class: 'pf-pv-sat', 'data-pfd': String(d.i), onclick: sec(d.i) }, n, h('span', { class: 'pf-pv-sad' }, h('b', null, d.ad), h('small', null, [d.yer, d.vade ? 'vade ' + d.vade : ''].filter(Boolean).join(' · '))), h('span', { class: 'pf-pv-sdeg' }, h('b', { class: 'num' }, pfYz(d.pay, 1)), h('small', { class: 'num' }, mkK(d.deger))));
+        return r;
+      }));
+      // kuruma göre: eldeki kalemler yerine göre; alacak ayrı
+      var ku = {}; D.forEach(function (d) { (d.e.kalem || []).forEach(function (k) { var y = k.alacak || k.sinif === 'Alacak' ? 'Alacak' : (k.yer || 'Öteki'); ku[y] = (ku[y] || 0) + k.deger; }); });
+      var KL = Object.keys(ku).map(function (k) { return [k, ku[k]]; }).sort(function (x, y) { return y[1] - x[1]; }), ilk = KL.filter(function (x) { return x[0] !== 'Alacak' && x[0] !== 'Öteki'; }).slice(0, 3), ilkA = ilk.map(function (x) { return x[0]; });
+      var oteki = KL.filter(function (x) { return ilkA.indexOf(x[0]) < 0; }).reduce(function (t, x) { return t + x[1]; }, 0); if (oteki >= 0.5) ilk.push(['Öteki', oteki]);
+      var kurum = h('div', { class: 'pf-pv-kurum' }, ilk.map(function (x) { return h('div', { class: 'pf-pv-ku' }, h('span', null, x[0]), h('b', { class: 'num' }, pfYz(x[1] / T)), h('small', { class: 'num' }, mkK(x[1]))); }));
+      var alVar = D.some(function (d) { return d.alacak; });
+      pv = h('section', { class: 'pn-panel pf-pv' }, h('div', { class: 'pf-ust' }, h('div', { class: 'pn-et' }, 'DAĞILIM'), h('div', { class: 'pn-alt1' }, 'bugün elde ve alacakta olan')),
+        h('div', { class: 'pf-pv-ciper' }, basS), h('div', { class: 'pf-pv-ciper' }, vadeS), svg, dar, liste,
+        h('div', { class: 'pn-et pf-pv-ket' }, 'KURUMA GÖRE'), kurum,
+        h('div', { class: 'pn-not' }, (alVar ? 'Soluk dilimler alacaktır (henüz elde değil), kendi cinsinin basamağında sayılır. ' : '') + 'İç halka vadeyi gösterir. Kuruma göre kutularda Öteki: alacaklar ve öteki kurumlar. Dokunduğunuz dilim öne çıkar.'));
+      return pv;
+    }
     function portfoy(H, pf) {
       var B0 = pf.basamaklar || [], kur = !B.kurum(), dur = pf.durum === 'kaydır' ? ['◆', 'kaydırma gerekiyor'] : ['✓', 'hedefte'];
       var cub = h('div', { class: 'pf-yigin', role: 'img', 'aria-label': 'Hedef oranlar: ' + B0.map(function (b) { return b.sira + '. ' + b.ad + ' ' + pfYz(b.hedef); }).join(', ') });
@@ -1393,7 +1480,7 @@
       var pK = B.panel('pf-kural', 'Kurallar', 'sahibin kararları', [h('div', { class: 'pf-kurallar' }, kural.map(function (k) { return h('div', { class: 'pf-kr' }, h('b', null, k[0]), h('span', null, k[1])); })),
         h('div', { class: 'pn-not' }, 'Beyaz çizgi hedefi gösterir. Bir basamak hedefinden ' + String(pf.sapma).replace('.', ',') + ' puandan fazla saparsa kartı sararır ve kaç TL kaydırılacağı yazılır.')].concat((pf.notlar || []).map(function (t) { return h('div', { class: 'pn-not' }, t); })));
       var bekN = durum.pfBek ? h('div', { class: 'pn-not pf-bek', role: 'status' }, 'Kaydedildi. Adlar ve oranlar yeni; tutarlar birkaç dakika içinde yeniden hesaplanır.') : null;
-      return h('div', { class: 'pf' }, bekN, bas, kartlar, pBs, pK);
+      return h('div', { class: 'pf' }, bekN, pfPasta(pf), bas, kartlar, pBs, pK);
     }
     // ---------------------------------------------------------------- düzenleme (yerel taslak; Kaydet sunucuya portfoyKaydet ile gider)
     function pfTaslak(pf) {
