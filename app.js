@@ -4,7 +4,7 @@
  * Güvenlik: sayfaya yazılan her metin textContent/createTextNode ile basılır; innerHTML YALNIZ sabit simge dizgeleri için. */
 (function () {
   'use strict';
-  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.39';
+  var MC = window.MizanCrypto, DEPO = 'mizansk.v2', DEPO_FID = 'mizansk.faceid', APP_SURUM = '2.40';
   var S = { cfg: null, pin: null, g: null, gTimer: null, ekran: 'soru', sekme: null, bas: {}, grup: (function () { try { return localStorage.getItem('mizansk.grup') === '1'; } catch (e) { return false; } })(), kisayollar: [], ref: null, onb: {}, gec: {}, dokundu: false, ayar: { gizliSure: 60, kilitDk: 3 }, sonEtkin: Date.now(), faceId: null, kilitli: false, sayilar: {} };
   var app = document.getElementById('app');
 
@@ -34,6 +34,8 @@
     hak: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.1 4.1 0 0 1 12 7.4a4.1 4.1 0 0 1 7.5 2.4C19.5 15.4 12 20 12 20z"/>',
     tumu: '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
     yenile: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4.8h-4.8"/>',
+    ana: '<path d="M4 11l8-6.5 8 6.5v8a1.5 1.5 0 0 1-1.5 1.5H15v-6H9v6H5.5A1.5 1.5 0 0 1 4 19z"/>',   // 2.40: alt çubuk
+    rapor: '<path d="M5 20V11M10.5 20V5M16 20v-6M21 20H3"/>',
     isler: '<path d="M4 13l2.6-7.2A2 2 0 0 1 8.5 4.5h7a2 2 0 0 1 1.9 1.3L20 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 13h4.5l1.2 2.2h4.6l1.2-2.2H20"/>'
   };
   function ic(n, z) { var s = h('span', { class: 'ic' }); s.innerHTML = '<svg width="' + (z || 22) + '" height="' + (z || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + IC[n] + '</svg>'; return s; }
@@ -1092,7 +1094,7 @@
   // Telefon (<1100 px) raporla açılır; grubun ekranları başlığın altında sekme (pano.js ustKur).
   // 2.25 (sahip 16.12): alt çubuk şelalenin kademeleri: Şelale · Gelir · Arınma · Vecibe · Masraf · Hasene · Mali · Mülk · Diğer; her biri kendi kademe renginde,
   // dokuz düğme sığmadığı için çubuk yana kayar. Sorular, Öneriler, İşlemler Diğer'in sekmesi ve başlıktaki İşler düğmesinde. Bilgisayarın yan menüsü aynı sıra ve renkte.
-  var ACILIS = 'selale', IS_ADI = { soru: 'Sorular', oneri: 'Öneriler', islem: 'İşlemler' };
+  var ACILIS = 'ana', IS_ADI = { soru: 'Sorular', oneri: 'Öneriler', islem: 'İşlemler' };
   function isSayi() { return (S.sayilar || {}).soru || 0; }
   function isDugme() {
     if (kurumMu()) return null; var n = isSayi();
@@ -1113,12 +1115,16 @@
   function kurumGecer(ad) { return panoEkrani(ad); }                                                  // kurumda yalnız raporlar
   function yenile() { S.altEkran = null; if (kurumMu() && !kurumGecer(S.ekran)) S.ekran = ACILIS; if (panoEkrani(S.ekran)) return pano().ekran(S.ekran); return (EKRANLAR[S.ekran] || EKRANLAR.soru)(); }   // 2.21: rapor ekranları pano.js'ten
   /** Yan menüde ekranın düğmesi, alt çubukta grubunun düğmesi yanar (İşler ekranlarında Diğer); yanan düğme yana kayan çubukta ortaya gelir. Rapor ekranında kabuk genişler. */
+  /** 2.40: alt çubuk (bilgisayarda yan menünün başı) beş düğme: Ana sayfa, Portföy, Masraf, Raporlar, İşler. Portföy Mali › Yatırım'da, Masraf Masraf kademesinde,
+   *  İşler Sorular/Öneriler/İşlemler'de yanar; öteki bütün rapor ekranlarında Raporlar. Bilgisayarda altta kademe düğmeleri ekranın kademesiyle yanar. */
+  function anaDugmesi(ad, g) {
+    if (ad === 'ana') return 'ana'; if (IS_ADI[ad]) return 'isler'; if (ad === 'yatirim') return 'yatirim';
+    if (g && g[0] === 'Masraf') return 'nereye'; return panoEkrani(ad) ? 'raporlar' : null;
+  }
   function navIsaret() {
-    var ad = S.ekran, g = pano().grupBul(ad), alt = g ? g[0] : null;
-    document.querySelectorAll('.nav button.nav-k').forEach(function (b) { var on = b.dataset.k === ad; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });   // 2.39
-    document.querySelectorAll('.nav button:not(.nav-k)').forEach(function (b) { var on = b.dataset.g ? b.dataset.g === alt : b.dataset.ad === ad; b.classList.toggle('on', on); if (b.dataset.g) b.setAttribute('aria-current', on ? 'page' : 'false'); });
-    var on = document.querySelector('.nav button.nav-g.on'), nv = on && on.parentNode;
-    if (on && nv.scrollWidth > nv.clientWidth + 2) { var r = on.getBoundingClientRect(), n = nv.getBoundingClientRect(); nv.scrollLeft += (r.left + r.width / 2) - (n.left + n.width / 2); }
+    var ad = S.ekran, g = pano().grupBul(ad), a = anaDugmesi(ad, g);
+    document.querySelectorAll('.nav button.nav-a').forEach(function (b) { var on = b.dataset.a === a; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
+    document.querySelectorAll('.nav button.nav-kd').forEach(function (b) { var on = !!g && b.dataset.g === g[0] && ad !== 'ana' && ad !== 'raporlar'; b.classList.toggle('on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
     app.classList.toggle('pn-mod', panoEkrani(ad));
   }
   function git(ad) {
@@ -1188,7 +1194,8 @@
   })();
   function rozetleriCiz() {
     var s = S.sayilar || {}, n = isSayi();
-    [['soru', s.soru], ['oneri', s.kontrol]].forEach(function (p) { var b = document.querySelector('.nav button[data-ad=' + p[0] + '] .rozet'); if (!b) return; b.textContent = p[1] || ''; b.style.display = p[1] ? '' : 'none'; });
+    var b = document.querySelector('.nav button[data-a=isler] .rozet'); if (b) { b.textContent = n || ''; b.style.display = n ? '' : 'none'; b.parentNode.parentNode.setAttribute('aria-label', 'İşler' + (n ? ', ' + n + ' soru bekliyor' : '')); }   // 2.40
+    try { pano().anaIsDoldur(); } catch (e) { /* pano yoksa */ }
     document.querySelectorAll('.pn-is .pn-is-r').forEach(function (r) { r.textContent = n || ''; r.style.display = n ? '' : 'none'; r.parentNode.setAttribute('aria-label', 'İşler' + (n ? ', ' + n + ' soru bekliyor' : '')); });
   }
   async function uygulamaKur() {
@@ -1201,21 +1208,19 @@
       apiOnb('durum', {}, 120000).catch(function () { /* ekran kendi hatasını gösterir */ });   // 2.17: sorularla aynı anda (ikinci istek yoldakini bekler)
       setTimeout(ondenIste, 2500);                                                               // 2.18: Öneriler ve haftalık onay önden (sayfa geçişi beklemez)
     }
-    function dugme(x) {                                                                          // bilgisayarın yan menüsü (telefonda gizli)
-      return h('button', { 'data-ad': x[0], class: S.ekran === x[0] ? 'on' : '', onclick: function () { git(x[0]); } }, h('span', { class: 'ikk' }, h('span', { class: 'rozet', style: { display: 'none' } })), h('span', { class: 'nav-ad' }, x[1]));
+    function anaDugme(x) {                                                                       // 2.40: beş düğme (telefonda alt çubuk, bilgisayarda yan menünün başı)
+      var is = x[0] === 'isler';
+      return h('button', { 'data-a': x[0], class: 'nav-a', onclick: function () { if (is) return isMenu(); pano().hizliHazirla(x[0]); git(x[0]); } },
+        h('span', { class: 'ikk' }, ic(x[2], 24), is ? h('span', { class: 'rozet', style: { display: 'none' } }) : null), h('span', { class: 'nav-ad' }, x[1]));
     }
-    function no(g) { return g[2] ? h('span', { class: 'nav-no', 'aria-hidden': 'true' }, String(g[2])) : null; }                 // kademe numarası, kendi renginde
-    function altDugme(g) {                                                                       // 2.25: telefonun alt çubuğu, kademe kademe (bilgisayarda gizli)
-      return h('button', { 'data-g': g[0], class: 'nav-g' + (g[2] ? ' kr kr' + g[2] : ''), onclick: function () { git((S.grupSon && S.grupSon[g[0]]) || g[1][0][0]); } },
-        h('span', { class: 'ikk' }, no(g) || ic(g[0] === 'Şelale' ? 'selale' : 'tumu', 24)), h('span', { class: 'nav-ad' }, g[0]));
+    function kdDugme(g) {                                                                        // 2.40: bilgisayarda kademeler (telefonda Raporlar ekranında)
+      return h('button', { 'data-g': g[0], class: 'nav-kd' + (g[2] ? ' kr kr' + g[2] : ''), onclick: function () { git((S.grupSon && S.grupSon[g[0]]) || g[1][0][0]); } },
+        g[2] ? h('span', { class: 'nav-no', 'aria-hidden': 'true' }, String(g[2])) : h('span', { class: 'nav-no nav-no0', 'aria-hidden': 'true' }, '·'), h('span', { class: 'nav-ad' }, g[0]));
     }
-    function hizliDugme(x) {                                                                     // 2.39 (sahip 30.12): Portföy ve Masraf, telefonda alt çubuğun solunda sabit, bilgisayarda yan menünün başında
-      return h('button', { 'data-k': x[0], class: 'nav-k', 'aria-label': x[1] + ' (hızlı erişim)', onclick: function () { pano().hizliHazirla(x[0]); git(x[0]); } },
-        h('span', { class: 'ikk' }, ic(x[2], 24)), h('span', { class: 'nav-ad' }, x[1]));
-    }
-    var HZ = pano().hizli(), hizli = HZ.length ? h('div', { class: 'nav-hz', role: 'group', 'aria-label': 'Hızlı erişim' }, h('div', { class: 'nav-grup nav-hz-bas' }, 'Hızlı erişim'), HZ.map(hizliDugme)) : null;
-    var L = pano().ekranlar(), gruplar = L.map(function (g) { return [h('div', { class: 'nav-grup' + (g[2] ? ' kr kr' + g[2] : '') }, no(g), g[0])].concat(g[1].map(dugme)); });
-    app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav' + (kurum ? ' nav-kurum' : ''), 'aria-label': 'Menü' }, hizli, L.map(altDugme), gruplar));
+    var A = pano().ana().filter(function (x) { return !(kurum && x[0] === 'isler'); }), L = pano().ekranlar();
+    app.replaceChildren(h('div', { class: 'ekran', id: 'ek' }), h('nav', { class: 'nav nav-5' + (kurum ? ' nav-kurum' : ''), 'aria-label': 'Menü' },
+      h('div', { class: 'nav-ana' }, A.map(anaDugme)), h('div', { class: 'nav-grup' }, 'Kademeler'), h('div', { class: 'nav-kdl' }, L.map(kdDugme))));
+    rozetleriCiz();
     navIsaret(); yenile();
     if (!kurum) kurumIstekBak();                                                                 // 2.21: iş bilgisayarı maaşlı görünüm istedi mi
   }
