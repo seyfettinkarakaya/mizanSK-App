@@ -905,3 +905,8 @@ button.pf-cip{min-height:48px;cursor:pointer}
   .an-kdl{grid-template-columns:repeat(3,1fr);gap:16px}
   .an-rp{max-width:1280px}
 }
+/* 2.41 (sunucu 3.94): masraf basamağının ay ölçüsü */
+.pf-ay{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08)}
+.pf-ay-b{font-size:17px;color:var(--muted)}
+.pf-cent-alt{background:#8792A2}
+.pf-kaynak{font-size:17px;margin-top:8px}

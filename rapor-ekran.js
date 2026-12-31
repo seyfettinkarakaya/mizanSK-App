@@ -1376,8 +1376,25 @@
       });
       pf._bek = K0; pfTazelePlanla(); return pf;
     }
+    /** 3.94: basamağın bugünkü hedef payı (öteki basamaklar: masraf basamağının dışında kalanın tablodaki oranı; masraf basamağı: tablodaki yüzde). */
+    function pfHg(b) { return sayi(b.hedefGuncel) ? b.hedefGuncel : b.hedef; }
+    function pfAy(v) { return sayi(v) ? (Math.round(v * 10) / 10).toLocaleString('tr-TR', { maximumFractionDigits: 1 }) : '—'; }
+    /** 2.41 (sunucu 3.94, sahip 31.12): masraf basamağının ay ölçüsü: eldeki kaç aylık gidere yetiyor, hedef ve alt sınır çentikli ölçek; masraf kaynağı. */
+    function pfMasrafAy(pf, b, i) {
+      var m = pf.masraf; if (!m || !b.masrafBasamak || !sayi(m.ay)) return null;
+      var ust = Math.max(m.hedefAy * 1.25, m.ay * 1.05, 1), olc = h('div', { class: 'km-olcek pf-olcek' }), d = h('i', { class: 'km-dolu' }), c1 = h('b', { class: 'km-cent' }), c2 = h('b', { class: 'km-cent pf-cent-alt' });
+      d.style.width = Math.min(100, Math.max(0, m.ay) / ust * 100) + '%'; d.style.background = pfRenk(i); c1.style.left = 'calc(' + Math.min(100, m.hedefAy / ust * 100) + '% - 1px)'; c2.style.left = 'calc(' + Math.min(100, m.altAy / ust * 100) + '% - 1px)';
+      olc.appendChild(d); olc.appendChild(c2); olc.appendChild(c1); olc.setAttribute('role', 'img'); olc.setAttribute('aria-label', pfAy(m.ay) + ' aylık gider var, hedef ' + m.hedefAy + ' ay, alt sınır ' + m.altAy + ' ay');
+      var rz = m.durum === 'kritik' ? ['▲', m.kritikAy + ' aydan az'] : m.durum === 'alt' ? ['◆', m.altAy + ' aydan az'] : m.ay >= m.hedefAy ? ['✓', 'hedefte'] : ['○', 'alt sınırın üstünde'];
+      var sira = (m.sira || []).filter(function (x) { return x !== m.kaynak; });
+      return h('div', { class: 'pf-ay' },
+        h('div', { class: 'pf-deger' }, h('div', null, h('span', { class: 'pn-buyuk num' }, pfAy(m.ay)), h('span', { class: 'pf-ay-b' }, ' aylık gider var · hedef ' + m.hedefAy)), B.rozet(rz[0], rz[1])), olc,
+        h('div', { class: 'pn-not' }, 'Çentikler: alt sınır ' + m.altAy + ' ay, hedef ' + m.hedefAy + ' ay. Aylık gider ' + kisaTL(m.aylik) + ': önümüzdeki 12 ayın masraf, vecibe ve hasene bütçesi ile tek seferlik ödemeler. Eldeki ' + kisaTL(m.eldeki) + (m.kart > 0.5 ? ' (kart borcu düşüldü)' : '') + (m.alacak > 0.5 ? '; alacaklar ayrıca ' + pfAy(m.alacakAy) + ' ay' : '') + '. Basamak harcandıkça küçülür; bu uyarı değildir.'),
+        m.kaynak ? h('div', { class: 'pf-kaynak' }, 'Masraf şu an buradan karşılanıyor: ', h('b', null, m.kaynak), sira.length ? ' · sonra ' + sira.join(', ') : '') : null);
+    }
     function pfFarkMetni(b) {
       if (!sayi(b.oran)) return '';
+      if (b.masrafBasamak) return 'Bugün ' + pfYz(b.oran, 1) + ' · yüzde hedefi ' + pfYz(b.hedef) + ' (masraf harcandıkça payı küçülür)';
       var f = b.fark, es0 = es(5000), ne = Math.abs(f) < es0 ? 'hedefle aynı' : 'hedefin ' + kisaTL(Math.abs(f)) + ' ' + (f > 0 ? 'üstünde' : 'altında');
       return 'Bugün ' + pfYz(b.oran, 1) + ' · ' + ne;
     }
@@ -1421,7 +1438,7 @@
       // vade özeti (iç halka) ve basamak başına gerçek pay / hedef
       var vd = {}; (pf.basamaklar || []).forEach(function (b) { var t = b.tur || 'uzun'; vd[t] = (vd[t] || 0) + (b.deger || 0); });
       var vadeS = ['kısa', 'orta', 'uzun'].filter(function (t) { return vd[t] > 0.5; }).map(function (t) { var i = h('i', { class: 'pf-nokta pf-pv-vn', 'aria-hidden': 'true' }); i.style.background = PF_VADE_RENK[t]; return h('span', { class: 'pf-pv-cip' }, i, ' ' + PF_TUR[t] + ' vade ', h('b', { class: 'num' }, pfYz(vd[t] / T)), ' · ' + mkK(vd[t])); });
-      var basS = (pf.basamaklar || []).map(function (b, bi) { return h('span', { class: 'pf-pv-cip' + (b.asim ? ' pf-pv-asim' : '') }, pfNokta(bi), ' ' + b.ad + ' ', h('b', { class: 'num' }, pfYz(b.oran)), h('small', null, ' hedef ' + pfYz(b.hedef))); });
+      var basS = (pf.basamaklar || []).map(function (b, bi) { return h('span', { class: 'pf-pv-cip' + (b.asim ? ' pf-pv-asim' : '') }, pfNokta(bi), ' ' + b.ad + ' ', h('b', { class: 'num' }, pfYz(b.oran)), h('small', null, ' hedef ' + pfYz(pfHg(b)))); });
       // geniş ekran: halka ortada, etiketler kendi tarafında, çizgiyle bağlı; küçük dilimler (%1,5 altı) tarafının "Küçük kalemler" etiketinde
       var W = 1000, R = 150, cx = W / 2, sat = 25, yan = { sag: [], sol: [] }, kucuk = { sag: [], sol: [] };
       D.forEach(function (d, i) { d.i = i; d.t = Math.sin(d.am) >= 0 ? 'sag' : 'sol'; (d.pay >= 0.015 ? yan : kucuk)[d.t].push(d); });
@@ -1484,15 +1501,15 @@
         B0.length ? cub : null, B0.length ? adl : null, tarihler ? h('div', { class: 'pn-not' }, tarihler) : null,
         kur ? h('div', { class: 'pf-dugmeler' }, h('button', { class: 'pn-btn', onclick: pfGit('duzen') }, 'Basamakları düzenle'), h('button', { class: 'pn-btn', onclick: pfGit('liste') }, 'Enstrüman listesi')) : null);
       var kartlar = B0.map(function (b, i) {
-        var ust = Math.max(b.hedef * 2, (b.oran || 0) * 1.1, 0.05), olc = h('div', { class: 'km-olcek pf-olcek' }), d = h('i', { class: 'km-dolu' }), c = h('b', { class: 'km-cent' });
-        d.style.width = Math.min(100, (b.oran || 0) / ust * 100) + '%'; d.style.background = pfRenk(i); c.style.left = 'calc(' + Math.min(100, b.hedef / ust * 100) + '% - 1px)'; olc.appendChild(d); olc.appendChild(c);
-        olc.setAttribute('role', 'img'); olc.setAttribute('aria-label', 'bugün ' + pfYz(b.oran, 1) + ', hedef ' + pfYz(b.hedef));
-        var rz = b.asim ? ['◆', (b.fark > 0 ? 'fazla ' : 'eksik ') + kisaTL(Math.abs(b.fark))] : ['✓', 'hedefte'];
+        var hg = pfHg(b), ust = Math.max(hg * 2, (b.oran || 0) * 1.1, 0.05), olc = h('div', { class: 'km-olcek pf-olcek' }), d = h('i', { class: 'km-dolu' }), c = h('b', { class: 'km-cent' });
+        d.style.width = Math.min(100, (b.oran || 0) / ust * 100) + '%'; d.style.background = pfRenk(i); c.style.left = 'calc(' + Math.min(100, hg / ust * 100) + '% - 1px)'; olc.appendChild(d); olc.appendChild(c);
+        olc.setAttribute('role', 'img'); olc.setAttribute('aria-label', 'bugün ' + pfYz(b.oran, 1) + ', hedef ' + pfYz(hg));
+        var rz = b.masrafBasamak ? ['●', 'masraf basamağı'] : b.asim ? ['◆', (b.fark > 0 ? 'fazla ' : 'eksik ') + kisaTL(Math.abs(b.fark))] : ['✓', 'hedefte'];
         var ens = (b.enstrumanlar || []).filter(function (e) { return Math.abs(e.deger) >= 0.5; }).sort(function (x, y) { return y.deger - x.deger; }).map(function (e) { return sbSatir(e.ad, pfYer(e) || null, mkK(e.deger)); });
         return h('section', { class: 'pn-panel pf-kart' + (b.asim ? ' pf-asim' : '') }, h('div', { class: 'pf-ust' }, h('div', null, h('div', { class: 'pn-et' }, pfNokta(i), ' ' + b.sira + '. BASAMAK'), h('h2', { class: 'pf-ad' }, b.ad)),
-          h('div', { class: 'pf-hedef' }, h('b', { class: 'num' }, pfYz(b.hedef)), h('small', null, 'hedef'))),
+          h('div', { class: 'pf-hedef' }, h('b', { class: 'num' }, pfYz(hg)), h('small', null, b.masrafBasamak ? 'hedef · ' + ((pf.masraf && pf.masraf.hedefAy) || 12) + ' ay' : sayi(b.otekiPay) ? 'hedef · kalanın ' + pfYz(b.otekiPay) : 'hedef'))),
           h('div', { class: 'pf-cipler' }, h('span', { class: 'pf-cip' }, (PF_TUR[b.tur] || b.tur || '—') + ' vade'), sayi(b.vade) ? h('span', { class: 'pf-cip' }, 'vade ' + b.vade + ' gün') : null), h('div', { class: 'pn-alt1' }, pfSiraAd(b.masraf)),
-          h('div', { class: 'pf-deger' }, h('div', { class: 'pn-buyuk num' }, mkK(b.deger)), B.rozet(rz[0], rz[1])), olc, h('div', { class: 'pn-not' }, pfFarkMetni(b)),
+          h('div', { class: 'pf-deger' }, h('div', { class: 'pn-buyuk num' }, mkK(b.deger)), B.rozet(rz[0], rz[1])), olc, h('div', { class: 'pn-not' }, pfFarkMetni(b)), pfMasrafAy(pf, b, i),
           ens.length ? h('div', { class: 'rp-ic' }, ens) : h('div', { class: 'pn-not' }, 'Bu basamakta henüz varlık yok.'));
       });
       var bs = pf.basamaksiz || {}, dolu = function (e) { return Math.abs(e.deger) >= 0.5; }, bsl = (bs.enstrumanlar || []).filter(dolu).map(function (e) { return sbSatir(e.ad, (pfYer(e) ? pfYer(e) + ' · ' : '') + 'listede, basamağı yok', mkK(e.deger)); })
@@ -1956,12 +1973,12 @@
     function anaPortfoy(H) {
       var pf = pfBekUygula(H.R.pf); if (!pf) return null;
       var B0 = pf.basamaklar || [], uz = null;
-      B0.forEach(function (b) { var f = (b.oran || 0) - (b.hedef || 0); if (!uz || Math.abs(f) > Math.abs(uz.f)) uz = { b: b, f: f }; });
-      var puan = uz ? Math.round(Math.abs(uz.f) * 100) : 0, hedefte = pf.durum !== 'kaydır';
+      B0.forEach(function (b) { if (b.masrafBasamak) return; var f = (b.oran || 0) - (pfHg(b) || 0); if (!uz || Math.abs(f) > Math.abs(uz.f)) uz = { b: b, f: f }; });
+      var puan = uz ? Math.round(Math.abs(uz.f) * 100) : 0, hedefte = pf.durum !== 'kaydır', ma = pf.masraf && sayi(pf.masraf.ay) ? pf.masraf : null;
       var hl = halka(B0.map(function (b, i) { return { v: b.oran, renk: pfRenk(i) }; }), mkK(pf.toplam).replace(/ mn$/, ''), / mn$/.test(mkK(pf.toplam)) ? 'mn' : '', 'Portföy ' + mkK(pf.toplam) + ': ' + B0.map(function (b) { return b.ad + ' ' + pfYz(b.oran); }).join(', '));
       return anaKart('an-yarim an-pf', portfoyAc, [h('div', { class: 'an-bas' }, h('span', null, 'Portföy'), h('span', { class: 'an-ok', 'aria-hidden': 'true' }, '›')), hl,
         h('div', { class: 'an-durum ' + (hedefte ? 'yesil' : 'sari') }, hedefte ? 'Hedefte' : 'Kaydırma gerekiyor'),
-        h('div', { class: 'an-alt' }, !uz || puan < 1 ? 'Bütün basamaklar hedefinde.' : uz.b.ad + ' ' + pfYz(uz.b.oran) + ' · hedef ' + pfYz(uz.b.hedef))]);
+        h('div', { class: 'an-alt' }, (ma ? ma.basamak + ' ' + pfAy(ma.ay) + ' aylık gider · ' : '') + (!uz || puan < 1 ? (ma ? 'öteki basamaklar hedefinde.' : 'Bütün basamaklar hedefinde.') : uz.b.ad + ' ' + pfYz(uz.b.oran) + ' · hedef ' + pfYz(pfHg(uz.b))))]);
     }
     function anaMasraf(H) {
       var kd = M.kademe(H), mk = kd[3], mA = M.masrafAylar(H), ma = mA.aylar[H.a - 1] || { top: 0 }, u = mk.bt > 0 ? -mk.ger / mk.bt : null;
