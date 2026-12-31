@@ -1385,7 +1385,7 @@
       var ust = Math.max(m.hedefAy * 1.25, m.ay * 1.05, 1), olc = h('div', { class: 'km-olcek pf-olcek' }), d = h('i', { class: 'km-dolu' }), c1 = h('b', { class: 'km-cent' }), c2 = h('b', { class: 'km-cent pf-cent-alt' });
       d.style.width = Math.min(100, Math.max(0, m.ay) / ust * 100) + '%'; d.style.background = pfRenk(i); c1.style.left = 'calc(' + Math.min(100, m.hedefAy / ust * 100) + '% - 1px)'; c2.style.left = 'calc(' + Math.min(100, m.altAy / ust * 100) + '% - 1px)';
       olc.appendChild(d); olc.appendChild(c2); olc.appendChild(c1); olc.setAttribute('role', 'img'); olc.setAttribute('aria-label', pfAy(m.ay) + ' aylık gider var, hedef ' + m.hedefAy + ' ay, alt sınır ' + m.altAy + ' ay');
-      var rz = m.durum === 'kritik' ? ['◆', m.kritikAy + ' aydan az'] : m.durum === 'alt' ? ['◆', m.altAy + ' aydan az'] : ['✓', 'yeterli'];
+      var rz = m.durum === 'kritik' ? ['▲', m.kritikAy + ' aydan az'] : m.durum === 'alt' ? ['◆', m.altAy + ' aydan az'] : m.ay >= m.hedefAy ? ['✓', 'hedefte'] : ['○', 'alt sınırın üstünde'];
       var sira = (m.sira || []).filter(function (x) { return x !== m.kaynak; });
       return h('div', { class: 'pf-ay' },
         h('div', { class: 'pf-deger' }, h('div', null, h('span', { class: 'pn-buyuk num' }, pfAy(m.ay)), h('span', { class: 'pf-ay-b' }, ' aylık gider var · hedef ' + m.hedefAy)), B.rozet(rz[0], rz[1])), olc,
