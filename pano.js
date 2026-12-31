@@ -806,7 +806,7 @@
       kurum: kurum, izin: izin, ac: ac, getirP: getirP, rGecerli: rGecerli, gecerli: gecerli, getir: getir, kilitDugme: kilitDugme, ustKur: ustKur, sonra: sonra, ro: function (r) { ro.push(r); }, temizle: temizle };
     var RE = kok.MizanRaporEkran ? kok.MizanRaporEkran(K, kit) : null;
     return { ekran: ekran, kopyaYukle: kopyaYukle, birak: temizle, temizle: function () { P.tam = P.acik = P.satir = P.r = P.y = null; S.kurumG = null; temizle(); }, zarfAc: zarfAc,
-      raporVar: function (ad) { return ad === 'bugun' || ad === 'nereye' || raporEkrani(ad); }, ekranlar: function () { return RE ? RE.liste() : []; }, hizli: function () { return RE && RE.hizli ? RE.hizli() : []; }, hizliHazirla: function (ad) { if (RE && RE.hizliHazirla) RE.hizliHazirla(ad); }, kisaAd: kisaAd, grupBul: grupBul,
+      raporVar: function (ad) { return ad === 'bugun' || ad === 'nereye' || raporEkrani(ad); }, ekranlar: function () { return RE ? RE.liste() : []; }, hizli: function () { return RE && RE.hizli ? RE.hizli() : []; }, ana: function () { return RE && RE.ana ? RE.ana() : []; }, anaIsDoldur: function () { if (RE && RE.anaIsDoldur) RE.anaIsDoldur(); }, hizliHazirla: function (ad) { if (RE && RE.hizliHazirla) RE.hizliHazirla(ad); }, kisaAd: kisaAd, grupBul: grupBul,
       ayrinti: function (ad) { return !!(RE && RE.ayrinti && RE.ayrinti(ad)); }, geri: function () { if (RE && RE.geri) RE.geri(); } };
   };
 })(window);
