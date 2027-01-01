@@ -15,7 +15,7 @@
 
   // ---------------------------------------------------------------- sayı, tarih, metin
   function sayi(v) { return typeof v === 'number' && isFinite(v); }
-  function eksi(t) { return String(t).replace(/^-/, '−'); }
+  function eksi(t) { t = String(t); if (/^-0([.,]0+)?$/.test(t)) t = t.slice(1); return t.replace(/^-/, '−'); }   // 2.42: sayı dili, "−0" yok
   // 2.31 (sahip 23.12: "Reel, Usd ve altın birimi her yerde olmalı"): gösterim ölçüsü. sec: sahibin seçtiği (cihazda hatırlanır); o: ekranın çizildiği;
   // carp: rapor ekranlarında 1 (veri rapor.js'te çevrilir), Bugün ve Nereye'de bugünün kuru (hazır görüntü TL'dir).
   var OL = { sec: 'tl', o: 'tl', carp: 1 }, OLCU_AD = { tl: 'TL', reel: 'Reel', usd: 'Dolar', altin: 'Altın' };
@@ -256,15 +256,26 @@
       var bas = h('header', { class: 'pn-ust' + (o.geri ? ' pn-ust-geri' : '') }, o.geri ? h('button', { class: 'pn-btn pn-geri', 'aria-label': 'Geri', onclick: o.geri }, '‹') : null,   // 2.30: ayrıntı ekranında geri
         h('div', { class: 'pn-bas' + (o.yol ? ' pn-bas-yol' : '') }, o.yol ? h('span', { class: 'pn-yol' }, o.yol) : null,
           h('h1', null, o.yol ? h('span', null, o.baslik) : [h('span', { class: 'pn-ad-u' }, o.baslik), h('span', { class: 'pn-ad-k' }, (RE && RE.grupAd(o.ad)) || kisaAd(o.ad) || o.baslik)]),   // 2.25: telefonda başlık kademe adı, ekranlar altta sekme
+          !o.yol ? h('span', { class: 'pn-gun num' + (y && y.eski ? ' sari' : '') }, gunMetni() + (y ? ' · ' + (y.eski ? '◆ ' : '') + y.saat : '')) : null,   // 2.42: telefonda başlığın altında gün ve saat
           y && !o.yol ? h('span', { class: 'pn-yas' + (y.eski ? ' sari' : '') }, (y.eski ? '◆ ' : '') + 'son güncelleme ' + y.saat + ' · ' + y.metin) : null, o.yasEk || null), sag);
       if (o.sekme === false) return [bas];
       var g = grupBul(o.ad), kr = g && g[2] ? ' kr kr' + g[2] : '';
-      if (o.sekme && o.sekme.length > 1) return [bas, h('nav', { class: 'pn-sekme pn-sekme-ic' + kr, 'aria-label': o.sekmeAd || 'sekmeler' }, o.sekme.map(function (x) {   // 2.25: ekranın kendi sekmeleri (ör. mülk mülk)
-        return h('button', { class: x.on ? 'on' : '', 'aria-current': x.on ? 'page' : null, onclick: x.fn }, x.ad);
-      }))];
-      return [bas, g && g[1].length > 1 ? h('nav', { class: 'pn-sekme' + kr, 'aria-label': g[0] + ' raporları' }, g[1].map(function (x) {
-        return h('button', { 'data-ad': x[0], class: x[0] === o.ad ? 'on' : '', 'aria-current': x[0] === o.ad ? 'page' : null, onclick: function () { if (x[0] !== S.ekran) K.git(x[0]); } }, kisaAd(x[0]) || x[1]);
-      })) : null];
+      if (o.sekme && o.sekme.length > 1) return [bas, sekmeNav(o.sekme, 'pn-sekme pn-sekme-ic' + kr, o.sekmeAd || 'sekmeler')];   // 2.25: ekranın kendi sekmeleri (ör. mülk mülk)
+      return [bas, g && g[1].length > 1 ? sekmeNav(g[1].map(function (x) { return { ad: kisaAd(x[0]) || x[1], on: x[0] === o.ad, veri: x[0], fn: function () { if (x[0] !== S.ekran) K.git(x[0]); } }; }), 'pn-sekme' + kr, g[0] + ' raporları') : null];
+    }
+    /** 2.42: tek sekme dili. Hap kabı; en çok dört düğme: dörtten fazlaysa ilk üçü ve "Daha" (gerisi alttan açılan listede; seçili olan oradaysa Daha onun adını taşır). */
+    function gunMetni() { var d = new Date(); return d.getDate() + ' ' + ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'][d.getMonth()]; }
+    var SEKME_AZAMI = 4;
+    function sekmeNav(L, sinif, etiket) {
+      var dug = function (x) { return h('button', { 'data-ad': x.veri || null, class: x.on ? 'on' : '', 'aria-current': x.on ? 'page' : null, onclick: x.fn }, x.ad); };
+      if (L.length <= SEKME_AZAMI) return h('nav', { class: sinif, 'aria-label': etiket }, L.map(dug));
+      var kalan = L.slice(SEKME_AZAMI - 1), sec = kalan.filter(function (x) { return x.on; })[0];   // bilgisayarda hepsi görünür, Daha yok (pano.css)
+      var daha = h('button', { class: 'pn-sk-daha' + (sec ? ' on' : ''), 'aria-haspopup': 'dialog', 'aria-current': sec ? 'page' : null, onclick: function () {
+        cekmece(etiket.replace(/ raporları$/, ''), function (gov, kapat) {
+          gov.appendChild(h('div', { class: 'pn-olcu-l pn-sk-l' }, L.map(function (x) { return h('button', { 'data-ad': x.veri || null, class: 'pn-olcu-s' + (x.on ? ' on' : ''), 'aria-current': x.on ? 'page' : null, onclick: function () { kapat(); x.fn(); } }, h('b', null, x.ad)); })));
+        });
+      } }, sec ? sec.ad : 'Daha', h('span', { class: 'pn-sk-ok', 'aria-hidden': 'true' }, ' ▾'));
+      return h('nav', { class: sinif + ' pn-sekme-4', 'aria-label': etiket }, L.map(function (x, i) { var b = dug(x); if (i >= SEKME_AZAMI - 1) b.classList.add('sk-f'); return b; }).concat([daha]));
     }
     // ---------------------------------------------------------------- 2.31: ölçü (TL, Reel, Dolar, Altın)
     function olcuKur(o, carp) { OL.o = OLCU_AD[o] ? o : 'tl'; OL.carp = sayi(carp) && carp > 0 ? carp : 1; }
@@ -448,7 +459,8 @@
     // ---------------------------------------------------------------- Bugün
     function bugun(T, A) {
       var b = T.b || {};
-      return h('div', null, h('div', { class: 'pn-serit pn-serit-b' }, kpiButce(b), kpiDip(b, A), kpiNakit(b, A), kpiNv(T, b, A)), dikkat(b),
+      var c = function (i) { return hv(b.cc, i); }, cr = (b.cr || [])[0] || [];
+      return h('div', null, c(3) > 0 ? hkKur(c(14), c(6), cr[1] ? cr[1] + ' ' + (cr[2] || '') : '') : null, h('div', { class: 'pn-serit pn-serit-b' }, kpiButce(b), kpiDip(b, A), kpiNakit(b, A), kpiNv(T, b, A)), dikkat(b),
         h('div', { class: 'pn-iki' }, h('div', { class: 'pn-yigin' }, panelYaklasan(b, A), panelKartlar(b)), h('div', { class: 'pn-yigin' }, panelNakit(b, A), panelHesaplar(T))));
     }
     function kpiButce(b) {
@@ -609,10 +621,16 @@
     // ---------------------------------------------------------------- Nereye
     function nereye(T) {
       var n = T.n || {};
-      return h('div', { class: 'krc kr4' }, h('div', { class: 'pn-serit' }, kpiAy(n), kpiYil(n), kpiAsan(n), kpiSinif(n)),   // 2.23: Masraf kademesinin rengi
+      var d = function (i) { return d_(n, i); };
+      return h('div', { class: 'krc kr4' }, d(3) > 0 ? hkKur(d(15), d(6), temizMetin(hv(n.fe, 2))) : null, h('div', { class: 'pn-serit' }, kpiAy(n), kpiYil(n), kpiAsan(n), kpiSinif(n)),   // 2.23: Masraf kademesinin rengi
         h('div', { class: 'pn-iki pn-iki-n' }, h('div', { class: 'pn-yigin' }, panelCari(n), panelAylar(n)), h('div', { class: 'pn-yigin' }, panelHiz(n), panelYilCari(n))));
     }
     function d_(n, i) { return hv(n.dt, i); }
+    /** 2.42: Bugün ve Masraf › Bu ay hüküm cümlesiyle açılır (rakam görüntünün kendisinden; yeni hesap yok). */
+    function hkKur(ay, kalan, alt) {
+      var c = kalan < 0 ? [ay + ' bütçesi ', h('b', { class: 'hk-kotu' }, '▲ ' + kisa(-kalan) + ' aşıldı'), '.'] : [ay + ' bütçesinden ', h('b', { class: 'hk-iyi' }, '✓ ' + kisa(kalan) + ' kaldı'), '.'];
+      return h('div', { class: 'hk' }, h('p', { class: 'hk-c' }, c), alt ? h('p', { class: 'hk-a' }, metinOlcu(String(alt)).replace(/^./, function (x) { return x.toLocaleUpperCase('tr-TR'); })) : null);
+    }
     function kpiAy(n) {
       var d = function (i) { return d_(n, i); };
       if (!(d(3) > 0)) return kpi({ et: 'Bu ay · ' + d(15), buyuk: '—', alt1: 'bu ay için bütçe yazılmamış', git: bolum('Cari cari') });
